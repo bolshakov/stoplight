@@ -675,6 +675,20 @@ For dependencies:
 
 Example: "Ruby 3.3 reaches end-of-life in March 2027, so Stoplight 7.0 will require Ruby 3.4+"
 
+### Running an Older Ruby or Redis?
+
+If you can't upgrade yet, stay on Stoplight 5.8.3:
+
+```ruby
+gem 'stoplight', '~> 5.8.3'
+```
+
+Its CI covers Ruby 3.2 through 4.0, Redis 6.2, 7.2, 7.4 and 8.0, and Valkey 7.2 and 8.1. Stoplight 5 no
+longer gets fixes, so treat it as a bridge until you can upgrade, not a place to stay.
+
+On a managed Redis that is stuck on an old engine, such as AWS ElastiCache on Redis 6.2 or 7.0, consider
+switching the engine to [Valkey]. Providers keep it current, and Stoplight 6 is tested against it.
+
 ## Development
 
 After checking out the repo, run `bundle install` to install dependencies. Run tests with `bundle exec rspec` and check 
