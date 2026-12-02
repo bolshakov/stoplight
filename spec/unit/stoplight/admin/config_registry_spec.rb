@@ -19,8 +19,9 @@ RSpec.describe Stoplight::Admin::ConfigRegistry, :redis do
 
     let(:name) { "lights-repository" }
     let(:id) { Stoplight::Domain::Id.for(name) }
+    let(:register_options) { {} }
 
-    before { system.register(name) }
+    before { system.register(name, **register_options) }
 
     context "when the light exists" do
       it "loads the light config" do
@@ -33,6 +34,14 @@ RSpec.describe Stoplight::Admin::ConfigRegistry, :redis do
 
       it "returns nil" do
         expect(config).to be_nil
+      end
+    end
+
+    context "when the light was registered with a non-default traffic control strategy" do
+      let(:register_options) { {traffic_control: :error_rate, window_size: 60, threshold: 0.5} }
+
+      it "preserves the traffic control strategy" do
+        expect(config.traffic_control).to eq(Stoplight::Domain::TrafficControl::ErrorRate.new)
       end
     end
   end
