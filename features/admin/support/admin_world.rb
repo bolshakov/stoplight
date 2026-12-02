@@ -131,4 +131,13 @@ module AdminWorld
     actual_color = light.color.to_s
     raise "expected #{light.name.inspect} to be #{expected_color}, but it is #{actual_color}" if actual_color != expected_color
   end
+
+  DURATION_UNITS = {"s" => 1, "m" => 60, "h" => 3600, "d" => 86400}.freeze
+
+  def time_ago(value)
+    return nil if value == "-"
+
+    amount, unit = value.match(/\A(\d+)(s|m|h|d) ago\z/).captures
+    Time.now - (amount.to_i * DURATION_UNITS.fetch(unit))
+  end
 end

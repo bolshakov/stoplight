@@ -47,6 +47,21 @@ module Stoplight
           TRAFFIC_METRICS.fetch(light.traffic_control_name).call(light)
         end
 
+        def last_check_for(light)
+          seconds = light.last_check_in_seconds
+          return nil unless seconds
+
+          if seconds < 60
+            "#{seconds}s"
+          elsif seconds < 3600
+            "#{seconds / 60}m"
+          elsif seconds < 86400
+            "#{seconds / 3600}h"
+          else
+            "#{seconds / 86400}d"
+          end
+        end
+
         def system_url(system_id, path)
           url("/systems/#{system_id}#{path}", false)
         end

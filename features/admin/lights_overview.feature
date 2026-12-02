@@ -177,7 +177,6 @@ Feature: Admin Lights Overview
 
   Rule: Last check is the most recent thing that happened to the light
 
-    @wip
     Scenario Outline: The most recent timestamp across all sources wins
       Given a light "checkout" exists
       And light "checkout" has recorded:
@@ -194,7 +193,6 @@ Feature: Admin Lights Overview
         | 2h ago  | -       | 45s ago  | -        | 45s   |
         | -       | -       | -        | 10m ago  | 10m   |
 
-    @wip
     Scenario: A light that has never been called shows no last check
       Given a light "checkout" exists
       And light "checkout" has never been called
