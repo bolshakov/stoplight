@@ -1,6 +1,6 @@
 <% seconds = light.recovery_in_seconds %>
 <div class="light-detail-card mt-4 p-4 rounded-lg bg-red-50">
   <p data-role="title" class="text-sm font-semibold text-red-800">Last Error</p>
-  <p data-role="comment" class="mt-1 text-xs text-red-800"><%= seconds&.positive? ? "Will attempt recovery in #{seconds} second#{"s" unless seconds == 1}" : "Recovery started: awaiting test traffic" %></p>
+  <p data-role="comment" class="mt-1 text-xs text-red-800"><% if seconds&.positive? %>Will attempt recovery in <span data-controller="live-duration" data-live-duration-seconds-value="<%= seconds %>" data-live-duration-direction-value="until" data-live-duration-format-value="seconds"><%= seconds %> second<%= "s" unless seconds == 1 %></span><% else %>Recovery started: awaiting test traffic<% end %></p>
   <p data-role="message" class="light-detail-message mt-3 pt-3 border-t border-red-100 text-sm text-red-900"><%= light.last_error ? CGI.escapeHTML("#{light.last_error.error_class}: #{light.last_error.error_message}") : "Not available" %></p>
 </div>

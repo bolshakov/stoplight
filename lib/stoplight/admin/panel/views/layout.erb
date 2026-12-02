@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="turbo-cache-control" content="no-cache">
 
     <title>Stoplight Admin</title>
 
@@ -10,7 +11,9 @@
     <link rel="icon" href="<%= asset_path("icon.svg") %>" type="image/svg+xml">
     <link rel="apple-touch-icon" href="<%= asset_path("apple-touch-icon.png") %>">
 
+    <script nonce="<%= settings.nonce(request) %>" type="importmap"><%= JSON.generate(imports: {"@hotwired/stimulus" => asset_path("stimulus.min.js")}) %></script>
     <script nonce="<%= settings.nonce(request) %>" type="module" src="<%= asset_path("turbo.es2017-esm.min.js") %>"></script>
+    <script nonce="<%= settings.nonce(request) %>" type="module" src="<%= asset_path("panel.js") %>"></script>
     <link rel="stylesheet" href="<%= asset_path("flowbite.min.css") %>">
     <link rel="stylesheet" href="<%= asset_path("panel.css") %>">
   </head>

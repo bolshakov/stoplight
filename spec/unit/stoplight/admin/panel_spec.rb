@@ -176,6 +176,26 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
         expect(last_response.status).to eq(200), "#{asset_url} responded with #{last_response.status}"
       end
     end
+
+    it "keeps Turbo from restoring a cached snapshot with stale live durations on Back" do
+      get "/systems/#{system_id}/lights"
+
+      expect(document.at_css('meta[name="turbo-cache-control"]')["content"]).to eq("no-cache")
+    end
+
+    it "serves every module the import map names" do
+      get "/systems/#{system_id}/lights"
+
+      imports = JSON.parse(document.at_css('script[type="importmap"]').text).fetch("imports")
+
+      expect(imports.keys).to include("@hotwired/stimulus")
+      imports.each_value do |module_url|
+        uri = URI(module_url)
+        get "#{uri.path}?#{uri.query}"
+
+        expect(last_response.status).to eq(200), "#{module_url} responded with #{last_response.status}"
+      end
+    end
   end
 
   describe "GET /systems/:system_id/lights/:light_id" do
@@ -214,6 +234,45 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
       expect(document.at_css('[data-role="light-detail"]')["data-light"]).to eq("beta")
       expect(document.at_css("header")).to be_nil
       expect(document.css("link[rel=stylesheet]")).to be_empty
+    end
+
+    it "hands the last check's elapsed seconds to the page so it keeps counting up" do
+      system.register("checkout").run { :ok }
+
+      Timecop.travel(Time.now + 45) do
+        get "/systems/#{system_id}/lights/#{Stoplight::Domain::Id.for("checkout")}"
+      end
+
+      value = document.at_css('[data-role="last-check"] [data-role="stat-value"]')
+      expect(value["data-controller"]).to eq("live-duration")
+      expect(value["data-live-duration-seconds-value"]).to eq("45")
+      expect(value["data-live-duration-direction-value"]).to eq("since")
+      expect(value["data-live-duration-format-value"]).to eq("compact")
+    end
+
+    it "hands a red light's remaining cool-off seconds to the page so it keeps counting down" do
+      light = system.register("checkout", threshold: 1, cool_off_time: 600)
+      begin
+        light.run { raise "boom" }
+      rescue
+        nil
+      end
+
+      get "/systems/#{system_id}/lights/#{Stoplight::Domain::Id.for("checkout")}"
+
+      countdown = document.at_css('[data-role="comment"] [data-controller="live-duration"]')
+      expect(countdown["data-live-duration-seconds-value"].to_i).to be_within(1).of(600)
+      expect(countdown["data-live-duration-direction-value"]).to eq("until")
+      expect(countdown["data-live-duration-format-value"]).to eq("seconds")
+      expect(countdown.text).to eq("#{countdown["data-live-duration-seconds-value"]} seconds")
+    end
+
+    it "leaves a last check of never static" do
+      system.register("checkout")
+
+      get "/systems/#{system_id}/lights/#{Stoplight::Domain::Id.for("checkout")}"
+
+      expect(document.at_css('[data-role="last-check"] [data-role="stat-value"]')["data-controller"]).to be_nil
     end
 
     it "describes a green light in Stoplight's own vocabulary, not circuit-breaker terms" do
