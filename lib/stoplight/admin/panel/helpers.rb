@@ -56,7 +56,7 @@ module Stoplight
         def last_check_tile_for(light)
           seconds = light.last_check_in_seconds
           if seconds
-            StatTile.new(label: "Last check", value: format_duration(seconds), note: "ago")
+            StatTile.new(label: "Last check", value: format_duration(seconds), note: "ago", live_seconds: seconds)
           else
             StatTile.new(label: "Last check", value: "never", note: "no check recorded yet")
           end

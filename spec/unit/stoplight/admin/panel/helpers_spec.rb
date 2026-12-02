@@ -76,7 +76,9 @@ RSpec.describe Stoplight::Admin::Panel::Helpers do
 
       it "reports how long ago it was" do
         Timecop.freeze do
-          expect(tile).to eq(Stoplight::Admin::Panel::StatTile.new(label: "Last check", value: "45s", note: "ago"))
+          expect(tile).to eq(
+            Stoplight::Admin::Panel::StatTile.new(label: "Last check", value: "45s", note: "ago", live_seconds: 45)
+          )
         end
       end
     end
