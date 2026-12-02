@@ -32,7 +32,6 @@ Feature: Admin Lights Overview
         | Cache Layer     |
         | Payment Gateway |
 
-    @wip
     Scenario: Each color is counted and shown as a percentage
       Given the following lights exist:
         | Name            | Color  |
@@ -50,7 +49,6 @@ Feature: Admin Lights Overview
         | yellow | 25 |
         | green  | 50 |
 
-    @wip
     Scenario: Percentages round up so a single light is never reported as zero percent
       Given 200 green lights exist
       And a red light "Payment Gateway" exists

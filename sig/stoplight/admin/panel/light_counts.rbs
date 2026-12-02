@@ -1,0 +1,31 @@
+module Stoplight
+  class Admin
+    class Panel
+      class LightCounts < Data
+        attr_reader color: Domain::color
+        attr_reader count: Integer
+        attr_reader percentage: Integer
+
+        def self.new: (
+            color: Domain::color,
+            count: Integer,
+            percentage: Integer,
+          ) -> instance
+
+        def initialize: (
+            color: Domain::color,
+            count: Integer,
+            percentage: Integer,
+          ) -> void
+
+        COLORS: Array[Domain::color]
+
+        def self.for: (Array[LightSummary]) -> Array[LightCounts]
+
+        private
+
+        def self.count_for: (Domain::color, Array[LightSummary]) -> LightCounts
+      end
+    end
+  end
+end

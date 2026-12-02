@@ -77,7 +77,16 @@ Given("no lights in system {string} exist") do |_system_name|
 end
 
 Given("{int} {color} lights exist") do |count, color|
-  pending
+  cool_off_time = (color == Stoplight::Color::YELLOW) ? AdminWorld::YELLOW_COOL_OFF_TIME : nil
+  system = Stoplight.__stoplight__default_system
+
+  entities = Array.new(count) do |i|
+    system.register("#{color} light #{i}", **(cool_off_time ? {cool_off_time:} : {}))
+  end
+
+  entities.each { |entity| breach_light(entity) } unless color == Stoplight::Color::GREEN
+  wait_until_yellow(entities) if color == Stoplight::Color::YELLOW
+  entities.each { |entity| verify_color(entity, color.to_s) }
 end
 
 Given("{light} enters {color} state") do |light, color|

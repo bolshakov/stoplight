@@ -21,15 +21,19 @@ Then("the lights are listed in this order:") do |table|
 end
 
 Then("the counts are:") do |table|
-  pending
+  table.raw.each do |color, count|
+    expect(color_count(color)["data-count"]).to eq(count)
+  end
 end
 
 Then("the percentages are:") do |table|
-  pending
+  table.raw.each do |color, percentage|
+    expect(color_count(color)["data-percentage"]).to eq(percentage)
+  end
 end
 
 Then("the {color} percentage is {int}") do |color, percentage|
-  pending
+  expect(color_count(color.to_s)["data-percentage"]).to eq(percentage.to_s)
 end
 
 Then("no system switcher is shown") do
