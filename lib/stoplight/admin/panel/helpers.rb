@@ -12,6 +12,17 @@ module Stoplight
           [Stoplight::Color::RED, Stoplight::State::LOCKED_RED] => :"states/_locked_red"
         }.freeze
 
+        TRAFFIC_METRICS = {
+          Stoplight::Domain::TrafficControl::ConsecutiveErrors::NAME.to_s => ->(light) {
+            "Consecutive failures: #{light.consecutive_errors}"
+          },
+          Stoplight::Domain::TrafficControl::ErrorRate::NAME.to_s => ->(light) {
+            if (percentage = light.error_percentage)
+              "Errors: #{light.errors} / #{light.requests} requests (#{format("%.1f", percentage)}%)"
+            end
+          }
+        }.freeze
+
         def dependencies
           Dependencies.new(system: current_system)
         end
@@ -30,6 +41,10 @@ module Stoplight
 
         def state_template_for(light)
           STATE_TEMPLATES.fetch([light.color, light.lock_state])
+        end
+
+        def traffic_metric_for(light)
+          TRAFFIC_METRICS.fetch(light.traffic_control_name).call(light)
         end
 
         def system_url(system_id, path)
