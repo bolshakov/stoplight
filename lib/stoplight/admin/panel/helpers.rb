@@ -20,6 +20,10 @@ module Stoplight
           lights.first
         end
 
+        def light_counts(lights)
+          LightCounts.for(lights)
+        end
+
         def find_light(lights, light_id)
           lights.find(-> { halt 404 }) { |light| light.id == light_id }
         end

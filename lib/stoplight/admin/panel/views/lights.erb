@@ -4,6 +4,14 @@
   <turbo-frame id="light-detail" class="light-frame">
     <div class="light-card grid bg-white border border-gray-200 h-full">
       <div class="light-pane bg-gray-50 border-r border-gray-200 overflow-y-auto">
+        <div data-role="color-counts" class="flex items-center gap-3 px-3 py-2 border-b border-gray-200 text-xs text-gray-600">
+          <% light_counts(lights).each do |stat| %>
+            <span data-role="color-count" data-color="<%= stat.color %>" data-count="<%= stat.count %>" data-percentage="<%= stat.percentage %>" class="flex items-center gap-1">
+              <span role="img" aria-label="<%= stat.color %>" class="w-2 h-2 rounded-full bg-<%= stat.color %>-600"></span>
+              <%= stat.count %> (<%= stat.percentage %>%)
+            </span>
+          <% end %>
+        </div>
         <nav aria-label="Lights">
           <ul data-role="light-list">
             <% lights.each do |light| %>

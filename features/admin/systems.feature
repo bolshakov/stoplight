@@ -53,7 +53,6 @@ Feature: Admin Systems
       Then I see light "Payment Gateway"
       And I do not see light "Event Ingest"
 
-    @wip
     Scenario: Counts are per system, not global
       When I visit the lights page for system "Analytics"
       Then the counts are:
