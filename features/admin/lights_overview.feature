@@ -189,8 +189,10 @@ Feature: Admin Lights Overview
 
       Examples:
         | error   | success | recovery | breached | shown |
-        | 5m ago  | 30s ago | -        | -        | 30s   |
-        | 2h ago  | -       | 45s ago  | -        | 45s   |
+        | 2m ago  | 10m ago | -        | -        | 2m    |
+        | 10m ago | 2m ago  | -        | -        | 2m    |
+        | 10m ago | -       | 2m ago   | -        | 2m    |
+        | 10m ago | -       | -        | 2m ago   | 2m    |
         | -       | -       | -        | 10m ago  | 10m   |
 
     Scenario: A light that has never been called shows no last check

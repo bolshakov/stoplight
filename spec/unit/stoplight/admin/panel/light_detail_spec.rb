@@ -60,5 +60,13 @@ RSpec.describe Stoplight::Admin::Panel::LightDetail do
         expect(last_check_in_seconds).to be_nil
       end
     end
+
+    context "with a last check in the future due to clock skew" do
+      let(:last_check_at) { Time.now.utc + 5 }
+
+      it "clamps to zero instead of reporting negative seconds" do
+        expect(last_check_in_seconds).to eq(0)
+      end
+    end
   end
 end

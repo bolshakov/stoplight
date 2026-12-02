@@ -24,7 +24,7 @@ module AdminWorld
   end
 
   def configure_system(name)
-    system = Stoplight.register_system(name, data_store: Stoplight::DataStore::Redis.new(redis))
+    system = Stoplight.register_system(name, data_store: BackdatableRedisDataStore.new(redis))
     Stoplight::Admin.add_system(system)
     configured_systems[name] = system
   end

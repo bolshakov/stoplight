@@ -67,7 +67,7 @@ RSpec.describe Stoplight::Admin::Panel::Actions::LightDetail do
     context "when the light is green" do
       let(:state_snapshot) do
         instance_double(Stoplight::Domain::StateSnapshot, color: Stoplight::Color::GREEN, locked_state: Stoplight::State::UNLOCKED,
-          recovery_scheduled_after: nil, breached_at: nil)
+          recovery_scheduled_after: nil, breached_at: Time.now.utc - 600)
       end
 
       it "builds a detail from the config and both snapshots" do
@@ -88,6 +88,16 @@ RSpec.describe Stoplight::Admin::Panel::Actions::LightDetail do
 
       it "picks the most recent timestamp across the error, success, recovery and breach sources" do
         expect(call.last_check_at).to eq(recovery_metrics_snapshot.last_success_at)
+      end
+
+      context "when the last error is the most recent timestamp" do
+        before do
+          allow(metrics_snapshot).to receive(:last_error_at).and_return(Time.now.utc - 10)
+        end
+
+        it "picks the error timestamp over success, recovery, and breach" do
+          expect(call.last_check_at).to eq(metrics_snapshot.last_error_at)
+        end
       end
     end
   end

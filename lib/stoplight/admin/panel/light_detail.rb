@@ -26,7 +26,7 @@ module Stoplight
         def last_check_in_seconds
           return nil unless last_check_at
 
-          (Time.now.utc - last_check_at).to_i
+          [0, (Time.now.utc - last_check_at).to_i].max
         end
       end
     end
