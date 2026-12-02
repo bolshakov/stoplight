@@ -1,0 +1,13 @@
+module Stoplight
+  class Admin
+    class Panel
+      class StatTile < Data
+        attr_reader label: String
+        attr_reader value: String
+        attr_reader note: String?
+
+        def self.new: (label: String, value: String, note: String?) -> instance
+      end
+    end
+  end
+end

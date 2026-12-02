@@ -19,8 +19,9 @@ module Stoplight
 
         def error_percentage
           return nil unless errors && requests
+          return nil if requests.zero?
 
-          requests.zero? ? 0.0 : 100.0 * errors.fdiv(requests)
+          100.0 * errors.fdiv(requests)
         end
 
         def last_check_in_seconds

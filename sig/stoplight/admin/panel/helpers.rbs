@@ -2,16 +2,17 @@ module Stoplight
   class Admin
     class Panel
       module Helpers : Sinatra::Base
-        STATE_TEMPLATES: Hash[Array[Domain::color | Domain::state], Symbol]
-        TRAFFIC_METRICS: Hash[String, ^(LightDetail) -> String?]
+        STATE_TEMPLATES: Hash[Array[Domain::color | Domain::state], String]
+        TRAFFIC_METRICS: Hash[String, ^(LightDetail) -> StatTile]
 
         def dependencies: -> Dependencies
         def selected_light: (Array[LightSummary]) -> LightSummary?
         def light_counts: (Array[LightSummary]) -> Array[LightCounts]
         def find_light: (Array[LightSummary], String) -> LightSummary
-        def state_template_for: (LightSummary | LightDetail) -> Symbol
-        def traffic_metric_for: (LightDetail) -> String?
-        def last_check_for: (LightDetail) -> String?
+        def state_template_for: (LightSummary | LightDetail, :status | :card part) -> Symbol
+        def traffic_metric_for: (LightDetail) -> StatTile
+        def last_check_tile_for: (LightDetail) -> StatTile
+        def format_duration: (Integer seconds) -> String
         def system_url: (String system_id, String path) -> String
         def asset_path: (String) -> String
         def find_system: (String) -> Wiring::System

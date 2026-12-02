@@ -43,6 +43,10 @@
   grid-column: 2;
 }
 
+.light-detail-tiles {
+  grid-column: 1 / -1;
+}
+
 .light-detail-card {
   grid-column: 1 / -1;
 }
