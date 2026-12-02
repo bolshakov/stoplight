@@ -22,7 +22,16 @@
     <%= erb state_template_for(light), locals: {light: light} %>
   </div>
 
-  <% if (traffic_metric = light.traffic_metric) %>
+  <% traffic_metric =
+       case light.traffic_control_name
+       when Stoplight::Domain::TrafficControl::ConsecutiveErrors::NAME.to_s
+         "Consecutive failures: #{light.consecutive_errors}"
+       when Stoplight::Domain::TrafficControl::ErrorRate::NAME.to_s
+         if (percentage = light.error_percentage)
+           "Errors: #{light.errors} / #{light.requests} requests (#{format("%.1f", percentage)}%)"
+         end
+       end %>
+  <% if traffic_metric %>
     <p data-role="traffic-metric" class="mt-3 text-xs text-gray-500"><%= CGI.escapeHTML(traffic_metric) %></p>
   <% end %>
 </div>

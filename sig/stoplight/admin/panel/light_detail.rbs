@@ -47,7 +47,7 @@ module Stoplight
 
         def locked?: -> bool
         def recovery_in_seconds: -> Integer?
-        def traffic_metric: -> String?
+        def error_percentage: -> Float?
       end
     end
   end

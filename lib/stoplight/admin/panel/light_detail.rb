@@ -17,16 +17,10 @@ module Stoplight
           [0, (recovery_scheduled_after - Time.now.utc).ceil].max
         end
 
-        def traffic_metric
-          case traffic_control_name
-          when Domain::TrafficControl::ConsecutiveErrors::NAME.to_s
-            "Consecutive failures: #{consecutive_errors}"
-          when Domain::TrafficControl::ErrorRate::NAME.to_s
-            return unless errors && requests
+        def error_percentage
+          return nil unless errors && requests
 
-            percentage = requests.zero? ? 0.0 : 100.0 * errors.fdiv(requests)
-            "Errors: #{errors} / #{requests} requests (#{format("%.1f", percentage)}%)"
-          end
+          requests.zero? ? 0.0 : 100.0 * errors.fdiv(requests)
         end
       end
     end
