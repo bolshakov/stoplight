@@ -22,7 +22,7 @@ module Stoplight
           private def count_for(color, lights)
             count = lights.count { |light| light.color == color }
 
-            new(color: color, count: count, percentage: (100 * count.fdiv(lights.size)).ceil)
+            new(color: color, count: count, percentage: (count * 100).ceildiv(lights.size))
           end
         end
       end

@@ -7,7 +7,7 @@
         <div data-role="color-counts" class="flex items-center gap-3 px-3 py-2 border-b border-gray-200 text-xs text-gray-600">
           <% light_counts(lights).each do |stat| %>
             <span data-role="color-count" data-color="<%= stat.color %>" data-count="<%= stat.count %>" data-percentage="<%= stat.percentage %>" class="flex items-center gap-1">
-              <span class="w-2 h-2 rounded-full bg-<%= stat.color %>-600" aria-hidden="true"></span>
+              <span role="img" aria-label="<%= stat.color %>" class="w-2 h-2 rounded-full bg-<%= stat.color %>-600"></span>
               <%= stat.count %> (<%= stat.percentage %>%)
             </span>
           <% end %>

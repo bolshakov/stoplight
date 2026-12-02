@@ -41,4 +41,12 @@ RSpec.describe Stoplight::Admin::Panel::LightCounts do
       expect(call).to include(have_attributes(color: Stoplight::Color::RED, count: 1, percentage: 1))
     end
   end
+
+  context "when the exact percentage is not representable in floating point" do
+    let(:lights) { Array.new(7) { light(Stoplight::Color::RED) } + Array.new(93) { light(Stoplight::Color::GREEN) } }
+
+    it "rounds up from the exact fraction rather than overshooting" do
+      expect(call).to include(have_attributes(color: Stoplight::Color::RED, count: 7, percentage: 7))
+    end
+  end
 end
