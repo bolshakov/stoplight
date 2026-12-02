@@ -28,7 +28,11 @@ module Stoplight
               last_error: last_error,
               recovery_scheduled_after: state_snapshot.recovery_scheduled_after,
               consecutive_successes: recovery_metrics_snapshot.consecutive_successes,
-              recovery_threshold: config.recovery_threshold
+              recovery_threshold: config.recovery_threshold,
+              traffic_control_name: config.traffic_control.name,
+              consecutive_errors: metrics_snapshot.consecutive_errors,
+              errors: metrics_snapshot.errors,
+              requests: metrics_snapshot.requests
             )
           end
         end

@@ -161,7 +161,6 @@ Feature: Admin Lights Overview
   Rule: The traffic metric matches the light's traffic control strategy
 
     # Consecutive-errors lights have no request count, so there is no rate to report.
-    @wip
     Scenario: A light using consecutive errors reports a bare count
       Given a light "checkout" configured with:
         | Traffic Control | Consecutive Errors |
@@ -169,7 +168,6 @@ Feature: Admin Lights Overview
       When I visit the lights page
       Then the card for light "checkout" shows "Consecutive failures: 3"
 
-    @wip
     Scenario: A light using error rate reports errors, requests and a percentage
       Given a light "checkout" configured with:
         | Traffic Control | Error Rate |
