@@ -14,6 +14,7 @@ module Stoplight
         attr_reader consecutive_errors: Integer
         attr_reader errors: Integer?
         attr_reader requests: Integer?
+        attr_reader last_check_at: Time?
 
         def self.new: (
             id: String,
@@ -28,6 +29,7 @@ module Stoplight
             consecutive_errors: Integer,
             errors: Integer?,
             requests: Integer?,
+            last_check_at: Time?,
           ) -> instance
 
         def initialize: (
@@ -43,11 +45,13 @@ module Stoplight
             consecutive_errors: Integer,
             errors: Integer?,
             requests: Integer?,
+            last_check_at: Time?,
           ) -> void
 
         def locked?: -> bool
         def recovery_in_seconds: -> Integer?
         def error_percentage: -> Float?
+        def last_check_in_seconds: -> Integer?
       end
     end
   end

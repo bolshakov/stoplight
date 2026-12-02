@@ -73,11 +73,11 @@ Then("it shows a window size of {int} seconds") do |seconds|
 end
 
 Then("the card for {light} shows a last check of {string}") do |light, last_check|
-  pending
+  expect(light_detail(light).at_css('[data-role="last-check"]').text).to include(last_check)
 end
 
 Then("the card for {light} shows no last check") do |light|
-  pending
+  expect(light_detail(light).at_css('[data-role="last-check"]')).to be_nil
 end
 
 Then("the {string} control is disabled") do |control|

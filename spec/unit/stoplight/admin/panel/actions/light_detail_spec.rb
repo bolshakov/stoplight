@@ -27,10 +27,12 @@ RSpec.describe Stoplight::Admin::Panel::Actions::LightDetail do
     let(:metrics_last_error) { instance_double(Stoplight::Domain::Failure, error_class: "RuntimeError", error_message: "main store error") }
     let(:recovery_last_error) { instance_double(Stoplight::Domain::Failure, error_class: "RuntimeError", error_message: "recovery store error") }
     let(:metrics_snapshot) do
-      instance_double(Stoplight::Domain::MetricsSnapshot, last_error: metrics_last_error, consecutive_errors: 4, errors: 4, requests: 412)
+      instance_double(Stoplight::Domain::MetricsSnapshot, last_error: metrics_last_error, consecutive_errors: 4, errors: 4, requests: 412,
+        last_error_at: Time.now.utc - 300, last_success_at: Time.now.utc - 120)
     end
     let(:recovery_metrics_snapshot) do
-      instance_double(Stoplight::Domain::MetricsSnapshot, last_error: recovery_last_error, consecutive_successes: 1)
+      instance_double(Stoplight::Domain::MetricsSnapshot, last_error: recovery_last_error, consecutive_successes: 1,
+        last_success_at: Time.now.utc - 45)
     end
 
     before do
@@ -43,7 +45,7 @@ RSpec.describe Stoplight::Admin::Panel::Actions::LightDetail do
     context "when the light is red" do
       let(:state_snapshot) do
         instance_double(Stoplight::Domain::StateSnapshot, color: Stoplight::Color::RED, locked_state: Stoplight::State::UNLOCKED,
-          recovery_scheduled_after:)
+          recovery_scheduled_after:, breached_at: Time.now.utc - 600)
       end
 
       it "reads the last error from the main metrics store" do
@@ -54,7 +56,7 @@ RSpec.describe Stoplight::Admin::Panel::Actions::LightDetail do
     context "when the light is yellow" do
       let(:state_snapshot) do
         instance_double(Stoplight::Domain::StateSnapshot, color: Stoplight::Color::YELLOW, locked_state: Stoplight::State::UNLOCKED,
-          recovery_scheduled_after:)
+          recovery_scheduled_after:, breached_at: Time.now.utc - 600)
       end
 
       it "reads the last error from the recovery metrics store, not the main store" do
@@ -65,7 +67,7 @@ RSpec.describe Stoplight::Admin::Panel::Actions::LightDetail do
     context "when the light is green" do
       let(:state_snapshot) do
         instance_double(Stoplight::Domain::StateSnapshot, color: Stoplight::Color::GREEN, locked_state: Stoplight::State::UNLOCKED,
-          recovery_scheduled_after: nil)
+          recovery_scheduled_after: nil, breached_at: Time.now.utc - 600)
       end
 
       it "builds a detail from the config and both snapshots" do
@@ -82,6 +84,20 @@ RSpec.describe Stoplight::Admin::Panel::Actions::LightDetail do
           errors: 4,
           requests: 412
         )
+      end
+
+      it "picks the most recent timestamp across the error, success, recovery and breach sources" do
+        expect(call.last_check_at).to eq(recovery_metrics_snapshot.last_success_at)
+      end
+
+      context "when the last error is the most recent timestamp" do
+        before do
+          allow(metrics_snapshot).to receive(:last_error_at).and_return(Time.now.utc - 10)
+        end
+
+        it "picks the error timestamp over success, recovery, and breach" do
+          expect(call.last_check_at).to eq(metrics_snapshot.last_error_at)
+        end
       end
     end
   end

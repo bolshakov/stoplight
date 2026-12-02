@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 Given("an admin panel backed by a persistent data store") do
-  data_store = Stoplight::DataStore::Redis.new(redis)
+  data_store = BackdatableRedisDataStore.new(redis)
   Stoplight.configure(trust_me_im_an_engineer: true) do |config|
     config.data_store = data_store
     config.notifiers = []
@@ -146,11 +146,31 @@ Given("{light} has recorded {int} error(s) out of {int} request(s)") do |light, 
 end
 
 Given("{light} has recorded:") do |light, table|
-  pending
+  config = config_for(light)
+  storage = system_for(light).__stoplight__storage
+
+  table.rows_hash.each do |field, value|
+    time = time_ago(value)
+    next unless time
+
+    case field
+    when "Last Error At"
+      Stoplight::TimeTravel.freeze(time) do
+        storage.send(:metrics_store, config).record_failure(RuntimeError.new("Service unavailable"))
+      end
+    when "Last Success At"
+      Stoplight::TimeTravel.freeze(time) { storage.send(:metrics_store, config).record_success }
+    when "Recovery Last Success At"
+      Stoplight::TimeTravel.freeze(time) { storage.send(:recovery_metrics_store, config).record_success }
+    when "Breached At"
+      Stoplight::TimeTravel.freeze(time) { storage.send(:state_store, config).transition_to_color(Stoplight::Color::RED) }
+    else
+      raise "unsupported field: #{field.inspect}"
+    end
+  end
 end
 
 Given("{light} has never been called") do |light|
-  pending
 end
 
 Given("{light} has been removed") do |light|

@@ -5,7 +5,7 @@ module Stoplight
     class Panel
       LightDetail = Data.define(
         :id, :name, :color, :lock_state, :last_error, :recovery_scheduled_after, :consecutive_successes,
-        :recovery_threshold, :traffic_control_name, :consecutive_errors, :errors, :requests
+        :recovery_threshold, :traffic_control_name, :consecutive_errors, :errors, :requests, :last_check_at
       )
 
       class LightDetail
@@ -21,6 +21,12 @@ module Stoplight
           return nil unless errors && requests
 
           requests.zero? ? 0.0 : 100.0 * errors.fdiv(requests)
+        end
+
+        def last_check_in_seconds
+          return nil unless last_check_at
+
+          [0, (Time.now.utc - last_check_at).to_i].max
         end
       end
     end
