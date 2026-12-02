@@ -33,6 +33,11 @@ module Stoplight
           "window_size"
         ).compact.transform_keys(&:to_sym)
 
+        traffic_control_strategy = config.dig("traffic_control", "strategy")
+        if traffic_control_strategy
+          overrides[:traffic_control] = Wiring::LightConfigurationDsl::TrafficControlDsl.call(traffic_control_strategy.to_sym)
+        end
+
         @system_config.with(**overrides)
       end
     end

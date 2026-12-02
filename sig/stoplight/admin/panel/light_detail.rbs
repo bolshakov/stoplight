@@ -10,6 +10,10 @@ module Stoplight
         attr_reader recovery_scheduled_after: Time?
         attr_reader consecutive_successes: Integer
         attr_reader recovery_threshold: Integer
+        attr_reader traffic_control_name: String
+        attr_reader consecutive_errors: Integer
+        attr_reader errors: Integer?
+        attr_reader requests: Integer?
 
         def self.new: (
             id: String,
@@ -20,6 +24,10 @@ module Stoplight
             recovery_scheduled_after: Time?,
             consecutive_successes: Integer,
             recovery_threshold: Integer,
+            traffic_control_name: String,
+            consecutive_errors: Integer,
+            errors: Integer?,
+            requests: Integer?,
           ) -> instance
 
         def initialize: (
@@ -31,10 +39,15 @@ module Stoplight
             recovery_scheduled_after: Time?,
             consecutive_successes: Integer,
             recovery_threshold: Integer,
+            traffic_control_name: String,
+            consecutive_errors: Integer,
+            errors: Integer?,
+            requests: Integer?,
           ) -> void
 
         def locked?: -> bool
         def recovery_in_seconds: -> Integer?
+        def error_percentage: -> Float?
       end
     end
   end

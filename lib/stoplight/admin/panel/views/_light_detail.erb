@@ -21,4 +21,9 @@
 
     <%= erb state_template_for(light), locals: {light: light} %>
   </div>
+
+  <% traffic_metric = traffic_metric_for(light) %>
+  <% if traffic_metric %>
+    <p data-role="traffic-metric" class="mt-3 text-xs text-gray-500"><%= CGI.escapeHTML(traffic_metric) %></p>
+  <% end %>
 </div>

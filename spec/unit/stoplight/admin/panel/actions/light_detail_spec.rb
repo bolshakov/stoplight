@@ -19,11 +19,16 @@ RSpec.describe Stoplight::Admin::Panel::Actions::LightDetail do
   end
 
   context "when a config is registered for the id" do
-    let(:config) { instance_double(Stoplight::Domain::Config, id: "light-id", name: "checkout", recovery_threshold: 2) }
+    let(:config) do
+      instance_double(Stoplight::Domain::Config, id: "light-id", name: "checkout", recovery_threshold: 2, traffic_control:)
+    end
+    let(:traffic_control) { instance_double(Stoplight::Domain::TrafficControl::ErrorRate, name: "error_rate") }
     let(:recovery_scheduled_after) { Time.now.utc + 30 }
     let(:metrics_last_error) { instance_double(Stoplight::Domain::Failure, error_class: "RuntimeError", error_message: "main store error") }
     let(:recovery_last_error) { instance_double(Stoplight::Domain::Failure, error_class: "RuntimeError", error_message: "recovery store error") }
-    let(:metrics_snapshot) { instance_double(Stoplight::Domain::MetricsSnapshot, last_error: metrics_last_error) }
+    let(:metrics_snapshot) do
+      instance_double(Stoplight::Domain::MetricsSnapshot, last_error: metrics_last_error, consecutive_errors: 4, errors: 4, requests: 412)
+    end
     let(:recovery_metrics_snapshot) do
       instance_double(Stoplight::Domain::MetricsSnapshot, last_error: recovery_last_error, consecutive_successes: 1)
     end
@@ -71,7 +76,11 @@ RSpec.describe Stoplight::Admin::Panel::Actions::LightDetail do
           lock_state: Stoplight::State::UNLOCKED,
           recovery_scheduled_after: nil,
           consecutive_successes: 1,
-          recovery_threshold: 2
+          recovery_threshold: 2,
+          traffic_control_name: "error_rate",
+          consecutive_errors: 4,
+          errors: 4,
+          requests: 412
         )
       end
     end

@@ -5,7 +5,7 @@ module Stoplight
     class Panel
       LightDetail = Data.define(
         :id, :name, :color, :lock_state, :last_error, :recovery_scheduled_after, :consecutive_successes,
-        :recovery_threshold
+        :recovery_threshold, :traffic_control_name, :consecutive_errors, :errors, :requests
       )
 
       class LightDetail
@@ -15,6 +15,12 @@ module Stoplight
           return nil unless recovery_scheduled_after
 
           [0, (recovery_scheduled_after - Time.now.utc).ceil].max
+        end
+
+        def error_percentage
+          return nil unless errors && requests
+
+          requests.zero? ? 0.0 : 100.0 * errors.fdiv(requests)
         end
       end
     end

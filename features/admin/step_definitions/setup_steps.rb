@@ -54,6 +54,17 @@ Given("a {light} configured with:") do |light, table|
       options[:cool_off_time] = value.to_i
     when "Recovery Threshold"
       options[:recovery_threshold] = value.to_i
+    when "Traffic Control"
+      case value
+      when "Consecutive Errors"
+        options[:traffic_control] = Stoplight::Domain::TrafficControl::ConsecutiveErrors::NAME
+      when "Error Rate"
+        options[:traffic_control] = Stoplight::Domain::TrafficControl::ErrorRate::NAME
+        options[:window_size] = 3600
+        options[:threshold] = 0.5
+      else
+        raise "unsupported traffic control strategy: #{value.inspect}"
+      end
     else
       raise "unsupported configuration key: #{key.inspect}"
     end
@@ -122,11 +133,16 @@ Given("a request to {light} fails") do |light|
 end
 
 Given("{light} has recorded {int} consecutive error(s)") do |light, count|
-  pending
+  metrics_store = system_for(light).__stoplight__storage.send(:metrics_store, config_for(light))
+
+  count.times { metrics_store.record_failure(RuntimeError.new("Service unavailable")) }
 end
 
 Given("{light} has recorded {int} error(s) out of {int} request(s)") do |light, errors, requests|
-  pending
+  metrics_store = system_for(light).__stoplight__storage.send(:metrics_store, config_for(light))
+
+  errors.times { metrics_store.record_failure(RuntimeError.new("Service unavailable")) }
+  (requests - errors).times { metrics_store.record_success }
 end
 
 Given("{light} has recorded:") do |light, table|
