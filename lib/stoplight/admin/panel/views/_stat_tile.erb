@@ -1,0 +1,7 @@
+<div data-role="<%= role %>" class="p-3 border border-gray-200 rounded-lg">
+  <p class="text-xs uppercase tracking-wide text-gray-500"><%= CGI.escapeHTML(tile.label) %></p>
+  <p data-role="stat-value" class="mt-1 text-xl font-semibold text-gray-900"><%= CGI.escapeHTML(tile.value) %></p>
+  <% if tile.note %>
+    <p class="mt-1 text-xs text-gray-500"><%= CGI.escapeHTML(tile.note) %></p>
+  <% end %>
+</div>

@@ -5,20 +5,26 @@ module Stoplight
     class Panel
       module Helpers
         STATE_TEMPLATES = {
-          [Stoplight::Color::GREEN, Stoplight::State::UNLOCKED] => :"states/_green",
-          [Stoplight::Color::GREEN, Stoplight::State::LOCKED_GREEN] => :"states/_locked_green",
-          [Stoplight::Color::YELLOW, Stoplight::State::UNLOCKED] => :"states/_yellow",
-          [Stoplight::Color::RED, Stoplight::State::UNLOCKED] => :"states/_red",
-          [Stoplight::Color::RED, Stoplight::State::LOCKED_RED] => :"states/_locked_red"
+          [Stoplight::Color::GREEN, Stoplight::State::UNLOCKED] => "states/green",
+          [Stoplight::Color::GREEN, Stoplight::State::LOCKED_GREEN] => "states/locked_green",
+          [Stoplight::Color::YELLOW, Stoplight::State::UNLOCKED] => "states/yellow",
+          [Stoplight::Color::RED, Stoplight::State::UNLOCKED] => "states/red",
+          [Stoplight::Color::RED, Stoplight::State::LOCKED_RED] => "states/locked_red"
         }.freeze
 
         TRAFFIC_METRICS = {
           Stoplight::Domain::TrafficControl::ConsecutiveErrors::NAME.to_s => ->(light) {
-            "Consecutive failures: #{light.consecutive_errors}"
+            StatTile.new(label: "Failures", value: light.consecutive_errors.to_s, note: nil)
           },
           Stoplight::Domain::TrafficControl::ErrorRate::NAME.to_s => ->(light) {
             if (percentage = light.error_percentage)
-              "Errors: #{light.errors} / #{light.requests} requests (#{format("%.1f", percentage)}%)"
+              StatTile.new(
+                label: "Error rate",
+                value: "#{format("%.1f", percentage)}%",
+                note: "#{light.errors} of #{light.requests} requests"
+              )
+            else
+              StatTile.new(label: "Error rate", value: "—", note: "no requests yet")
             end
           }
         }.freeze
@@ -39,18 +45,24 @@ module Stoplight
           lights.find(-> { halt 404 }) { |light| light.id == light_id }
         end
 
-        def state_template_for(light)
-          STATE_TEMPLATES.fetch([light.color, light.lock_state])
+        def state_template_for(light, part)
+          :"#{STATE_TEMPLATES.fetch([light.color, light.lock_state])}/_#{part}"
         end
 
         def traffic_metric_for(light)
           TRAFFIC_METRICS.fetch(light.traffic_control_name).call(light)
         end
 
-        def last_check_for(light)
+        def last_check_tile_for(light)
           seconds = light.last_check_in_seconds
-          return nil unless seconds
+          if seconds
+            StatTile.new(label: "Last check", value: format_duration(seconds), note: "ago")
+          else
+            StatTile.new(label: "Last check", value: "never", note: "no check recorded yet")
+          end
+        end
 
+        def format_duration(seconds)
           if seconds < 60
             "#{seconds}s"
           elsif seconds < 3600

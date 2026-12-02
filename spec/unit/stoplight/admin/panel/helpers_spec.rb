@@ -25,7 +25,7 @@ RSpec.describe Stoplight::Admin::Panel::Helpers do
       end
 
       it "reports the consecutive failure count" do
-        expect(traffic_metric).to eq("Consecutive failures: 3")
+        expect(traffic_metric).to eq(Stoplight::Admin::Panel::StatTile.new(label: "Failures", value: "3", note: nil))
       end
     end
 
@@ -37,8 +37,10 @@ RSpec.describe Stoplight::Admin::Panel::Helpers do
         )
       end
 
-      it "reports the error rate as a percentage" do
-        expect(traffic_metric).to eq("Errors: 4 / 412 requests (1.0%)")
+      it "reports the error rate as a percentage of the recorded requests" do
+        expect(traffic_metric).to eq(
+          Stoplight::Admin::Panel::StatTile.new(label: "Error rate", value: "1.0%", note: "4 of 412 requests")
+        )
       end
     end
 
@@ -50,8 +52,10 @@ RSpec.describe Stoplight::Admin::Panel::Helpers do
         )
       end
 
-      it "reports nothing" do
-        expect(traffic_metric).to be_nil
+      it "reports that there is no rate yet" do
+        expect(traffic_metric).to eq(
+          Stoplight::Admin::Panel::StatTile.new(label: "Error rate", value: "—", note: "no requests yet")
+        )
       end
     end
 
@@ -64,95 +68,69 @@ RSpec.describe Stoplight::Admin::Panel::Helpers do
     end
   end
 
-  describe "#last_check_for" do
-    subject(:last_check) { helper.last_check_for(light) }
+  describe "#last_check_tile_for" do
+    subject(:tile) { helper.last_check_tile_for(light) }
+
+    context "with a recorded last check" do
+      let(:light) { light_detail(last_check_at: Time.now.utc - 45) }
+
+      it "reports how long ago it was" do
+        Timecop.freeze do
+          expect(tile).to eq(Stoplight::Admin::Panel::StatTile.new(label: "Last check", value: "45s", note: "ago"))
+        end
+      end
+    end
 
     context "with no recorded last check" do
       let(:light) { light_detail(last_check_at: nil) }
 
-      it "reports nothing" do
-        expect(last_check).to be_nil
+      it "reports that there is nothing recorded yet" do
+        expect(tile).to eq(
+          Stoplight::Admin::Panel::StatTile.new(label: "Last check", value: "never", note: "no check recorded yet")
+        )
       end
     end
+  end
 
-    context "less than a minute ago" do
-      let(:light) { light_detail(last_check_at: Time.now.utc - 45) }
-
-      it "reports it in seconds" do
-        expect(last_check).to eq("45s")
-      end
+  describe "#format_duration" do
+    it "formats under a minute as 45s" do
+      expect(helper.format_duration(45)).to eq("45s")
     end
 
-    context "less than an hour ago" do
-      let(:light) { light_detail(last_check_at: Time.now.utc - (10 * 60)) }
-
-      it "reports it in minutes" do
-        expect(last_check).to eq("10m")
-      end
+    it "formats just under the minute boundary as 59s" do
+      expect(helper.format_duration(59)).to eq("59s")
     end
 
-    context "less than a day ago" do
-      let(:light) { light_detail(last_check_at: Time.now.utc - (3 * 3600)) }
-
-      it "reports it in hours" do
-        expect(last_check).to eq("3h")
-      end
+    it "formats at the minute boundary as 1m" do
+      expect(helper.format_duration(60)).to eq("1m")
     end
 
-    context "a day or more ago" do
-      let(:light) { light_detail(last_check_at: Time.now.utc - (2 * 86400)) }
-
-      it "reports it in days" do
-        expect(last_check).to eq("2d")
-      end
+    it "formats under an hour as 10m" do
+      expect(helper.format_duration(600)).to eq("10m")
     end
 
-    context "just under the minute boundary" do
-      let(:light) { light_detail(last_check_at: Time.now.utc - 59) }
-
-      it "reports it in seconds, not minutes" do
-        Timecop.freeze { expect(last_check).to eq("59s") }
-      end
+    it "formats just under the hour boundary as 59m" do
+      expect(helper.format_duration(3599)).to eq("59m")
     end
 
-    context "at the minute boundary" do
-      let(:light) { light_detail(last_check_at: Time.now.utc - 60) }
-
-      it "reports it in minutes, not seconds" do
-        Timecop.freeze { expect(last_check).to eq("1m") }
-      end
+    it "formats at the hour boundary as 1h" do
+      expect(helper.format_duration(3600)).to eq("1h")
     end
 
-    context "just under the hour boundary" do
-      let(:light) { light_detail(last_check_at: Time.now.utc - 3599) }
-
-      it "reports it in minutes, not hours" do
-        Timecop.freeze { expect(last_check).to eq("59m") }
-      end
+    it "formats under a day as 3h" do
+      expect(helper.format_duration(10800)).to eq("3h")
     end
 
-    context "at the hour boundary" do
-      let(:light) { light_detail(last_check_at: Time.now.utc - 3600) }
-
-      it "reports it in hours, not minutes" do
-        Timecop.freeze { expect(last_check).to eq("1h") }
-      end
+    it "formats just under the day boundary as 23h" do
+      expect(helper.format_duration(86399)).to eq("23h")
     end
 
-    context "just under the day boundary" do
-      let(:light) { light_detail(last_check_at: Time.now.utc - 86399) }
-
-      it "reports it in hours, not days" do
-        Timecop.freeze { expect(last_check).to eq("23h") }
-      end
+    it "formats at the day boundary as 1d" do
+      expect(helper.format_duration(86400)).to eq("1d")
     end
 
-    context "at the day boundary" do
-      let(:light) { light_detail(last_check_at: Time.now.utc - 86400) }
-
-      it "reports it in days, not hours" do
-        Timecop.freeze { expect(last_check).to eq("1d") }
-      end
+    it "formats over a day as 2d" do
+      expect(helper.format_duration(172800)).to eq("2d")
     end
   end
 end

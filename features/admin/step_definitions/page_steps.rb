@@ -64,6 +64,22 @@ Then("the card for {light} shows {string}") do |light, text|
   expect(light_detail(light).text).to include(text)
 end
 
+Then("the card for {light} reports {int} consecutive failures") do |light, failures|
+  traffic_metric = light_detail(light).at_css('[data-role="traffic-metric"]')
+  expect(traffic_metric.at_css('[data-role="stat-value"]').text.strip).to eq(failures.to_s)
+end
+
+Then("the card for {light} reports an error rate of {string} from {int} errors out of {int} requests") do |light, rate, errors, requests|
+  traffic_metric = light_detail(light).at_css('[data-role="traffic-metric"]')
+  expect(traffic_metric.at_css('[data-role="stat-value"]').text.strip).to eq(rate)
+  expect(traffic_metric.text).to include("#{errors} of #{requests} requests")
+end
+
+Then("the card for {light} reports no error rate yet") do |light|
+  traffic_metric = light_detail(light).at_css('[data-role="traffic-metric"]')
+  expect(traffic_metric.at_css('[data-role="stat-value"]').text.strip).to eq("—")
+end
+
 Then("the card for {light} shows a threshold of {int}") do |light, threshold|
   pending
 end
@@ -73,11 +89,8 @@ Then("it shows a window size of {int} seconds") do |seconds|
 end
 
 Then("the card for {light} shows a last check of {string}") do |light, last_check|
-  expect(light_detail(light).at_css('[data-role="last-check"]').text).to include(last_check)
-end
-
-Then("the card for {light} shows no last check") do |light|
-  expect(light_detail(light).at_css('[data-role="last-check"]')).to be_nil
+  last_check_tile = light_detail(light).at_css('[data-role="last-check"]')
+  expect(last_check_tile.at_css('[data-role="stat-value"]').text.strip).to eq(last_check)
 end
 
 Then("the {string} control is disabled") do |control|

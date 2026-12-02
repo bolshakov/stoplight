@@ -27,8 +27,8 @@ RSpec.describe Stoplight::Admin::Panel::LightDetail do
       let(:errors) { 0 }
       let(:requests) { 0 }
 
-      it "reports a zero percentage instead of dividing by zero" do
-        expect(error_percentage).to eq(0.0)
+      it "reports no rate instead of a misleading zero" do
+        expect(error_percentage).to be_nil
       end
     end
 

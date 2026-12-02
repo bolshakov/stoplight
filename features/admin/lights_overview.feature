@@ -166,14 +166,20 @@ Feature: Admin Lights Overview
         | Traffic Control | Consecutive Errors |
       And light "checkout" has recorded 3 consecutive errors
       When I visit the lights page
-      Then the card for light "checkout" shows "Consecutive failures: 3"
+      Then the card for light "checkout" reports 3 consecutive failures
 
     Scenario: A light using error rate reports errors, requests and a percentage
       Given a light "checkout" configured with:
         | Traffic Control | Error Rate |
       And light "checkout" has recorded 4 errors out of 412 requests
       When I visit the lights page
-      Then the card for light "checkout" shows "Errors: 4 / 412 requests (1.0%)"
+      Then the card for light "checkout" reports an error rate of "1.0%" from 4 errors out of 412 requests
+
+    Scenario: A light using error rate with no requests yet has no rate to report
+      Given a light "checkout" configured with:
+        | Traffic Control | Error Rate |
+      When I visit the lights page
+      Then the card for light "checkout" reports no error rate yet
 
   Rule: Last check is the most recent thing that happened to the light
 
@@ -195,11 +201,11 @@ Feature: Admin Lights Overview
         | 10m ago | -       | -        | 2m ago   | 2m    |
         | -       | -       | -        | 10m ago  | 10m   |
 
-    Scenario: A light that has never been called shows no last check
+    Scenario: A light that has never been called says so
       Given a light "checkout" exists
       And light "checkout" has never been called
       When I visit the lights page
-      Then the card for light "checkout" shows no last check
+      Then the card for light "checkout" shows a last check of "never"
 
   Rule: Landing on the panel root takes you somewhere useful
 
