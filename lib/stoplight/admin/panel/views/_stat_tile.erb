@@ -1,7 +1,7 @@
 <div data-role="<%= role %>" class="p-3 border border-gray-200 rounded-lg">
   <p class="text-xs uppercase tracking-wide text-gray-500"><%= CGI.escapeHTML(tile.label) %></p>
   <% if (live = tile.live) %>
-    <p data-role="stat-value" class="mt-1 text-xl font-semibold text-gray-900" data-controller="live-duration" data-live-duration-seconds-value="<%= live.seconds %>" data-live-duration-direction-value="<%= live.direction %>" data-live-duration-format-value="<%= live.format %>"><%= CGI.escapeHTML(tile.value) %></p>
+    <p data-role="stat-value" class="mt-1 text-xl font-semibold text-gray-900"><%= erb :_live_duration, locals: {live: live, text: tile.value} %></p>
   <% else %>
     <p data-role="stat-value" class="mt-1 text-xl font-semibold text-gray-900"><%= CGI.escapeHTML(tile.value) %></p>
   <% end %>

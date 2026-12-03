@@ -55,6 +55,40 @@ Feature: Admin Lights Overview
       When I visit the lights page
       Then the red percentage is 1
 
+  Rule: Each row says in a few words what the light is doing, when there is something to say
+
+    Scenario: An unlocked green light's row has nothing to add
+      Given a light "checkout" exists
+      When I visit the lights page
+      Then the row for light "checkout" has no note
+
+    Scenario Outline: A locked light's row says which color it is pinned to
+      Given a light "checkout" exists
+      And light "checkout" is locked to <color>
+      When I visit the lights page
+      Then the row for light "checkout" reads "pinned <color>"
+
+      Examples:
+        | color |
+        | green |
+        | red   |
+
+    Scenario: A red light's row counts down to its next retry
+      Given a light "checkout" configured with:
+        | Cool Off Time | 60 seconds |
+      And light "checkout" has recorded:
+        | Breached At | 5s ago |
+      When I visit the lights page
+      Then the row for light "checkout" reads "retry in 0m 55s"
+
+    Scenario: A yellow light's row says how long it has been probing for recovery
+      Given a light "checkout" configured with:
+        | Cool Off Time | 60 seconds |
+      And light "checkout" has recorded:
+        | Breached At | 90s ago |
+      When I visit the lights page
+      Then the row for light "checkout" reads "probing for 30s"
+
   Rule: An empty panel explains itself rather than showing a blank page
 
     Scenario: No lights are registered

@@ -196,6 +196,42 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
         expect(last_response.status).to eq(200), "#{module_url} responded with #{last_response.status}"
       end
     end
+
+    it "hands a red row's remaining cool-off seconds to the page so its retry keeps counting down" do
+      light = system.register("checkout", threshold: 1, cool_off_time: 600)
+      begin
+        light.run { raise "boom" }
+      rescue
+        nil
+      end
+
+      get "/systems/#{system_id}/lights"
+
+      countdown = document.at_css('[data-role="light-row"] [data-role="subline"] [data-controller="live-duration"]')
+      expect(countdown["data-live-duration-seconds-value"].to_i).to be_within(1).of(600)
+      expect(countdown["data-live-duration-direction-value"]).to eq("until")
+      expect(countdown["data-live-duration-format-value"]).to eq("countdown")
+    end
+
+    it "hands a yellow row's elapsed recovery seconds to the page so its probing time keeps counting up" do
+      allow(Stoplight::Infrastructure::Redis::Storage::Scripting)
+        .to receive(:default_scripts_path).and_return(Stoplight::TimeTravel.scripts_path)
+      light = system.register("checkout", threshold: 1, cool_off_time: 10)
+      begin
+        light.run { raise "boom" }
+      rescue
+        nil
+      end
+
+      Stoplight::TimeTravel.freeze(Time.now + 40) do
+        get "/systems/#{system_id}/lights"
+      end
+
+      elapsed = document.at_css('[data-role="light-row"] [data-role="subline"] [data-controller="live-duration"]')
+      expect(elapsed["data-live-duration-seconds-value"].to_i).to be_within(1).of(30)
+      expect(elapsed["data-live-duration-direction-value"]).to eq("since")
+      expect(elapsed["data-live-duration-format-value"]).to eq("compact")
+    end
   end
 
   describe "GET /systems/:system_id/lights/:light_id" do
@@ -243,8 +279,7 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
         get "/systems/#{system_id}/lights/#{Stoplight::Domain::Id.for("checkout")}"
       end
 
-      value = document.at_css('[data-role="last-check"] [data-role="stat-value"]')
-      expect(value["data-controller"]).to eq("live-duration")
+      value = document.at_css('[data-role="last-check"] [data-role="stat-value"] [data-controller="live-duration"]')
       expect(value["data-live-duration-seconds-value"]).to eq("45")
       expect(value["data-live-duration-direction-value"]).to eq("since")
       expect(value["data-live-duration-format-value"]).to eq("compact")
@@ -260,8 +295,7 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
 
       get "/systems/#{system_id}/lights/#{Stoplight::Domain::Id.for("checkout")}"
 
-      countdown = document.at_css('[data-role="recovery"] [data-role="stat-value"]')
-      expect(countdown["data-controller"]).to eq("live-duration")
+      countdown = document.at_css('[data-role="recovery"] [data-role="stat-value"] [data-controller="live-duration"]')
       expect(countdown["data-live-duration-seconds-value"].to_i).to be_within(1).of(600)
       expect(countdown["data-live-duration-direction-value"]).to eq("until")
       expect(countdown["data-live-duration-format-value"]).to eq("countdown")
@@ -272,7 +306,9 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
 
       get "/systems/#{system_id}/lights/#{Stoplight::Domain::Id.for("checkout")}"
 
-      expect(document.at_css('[data-role="last-check"] [data-role="stat-value"]')["data-controller"]).to be_nil
+      value = document.at_css('[data-role="last-check"] [data-role="stat-value"]')
+      expect(value["data-controller"]).to be_nil
+      expect(value.at_css("[data-controller]")).to be_nil
     end
 
     it "describes a green light in Stoplight's own vocabulary, not circuit-breaker terms" do

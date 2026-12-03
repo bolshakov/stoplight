@@ -1,0 +1,3 @@
+<% if (seconds = light.recovering_for_seconds) %>
+  <span data-role="subline" class="light-row-subline block text-gray-400">probing for <%= erb :_live_duration, locals: {live: LiveDuration.new(seconds: seconds, direction: "since", format: "compact"), text: format_duration(seconds)} %></span>
+<% end %>

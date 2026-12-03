@@ -66,13 +66,19 @@ module Stoplight
         end
 
         def recovery_tile_for(light)
-          seconds = light.recovery_in_seconds
-          if seconds&.positive?
-            StatTile.new(label: "Recovery in", value: format_countdown(seconds), note: "then one probe is allowed",
-              live: LiveDuration.new(seconds: seconds, direction: "until", format: "countdown"))
+          if (countdown = recovery_countdown_for(light))
+            StatTile.new(label: "Recovery in", value: format_countdown(countdown.seconds), note: "then one probe is allowed",
+              live: countdown)
           else
             StatTile.new(label: "Recovery in", value: "due", note: "next call probes the service")
           end
+        end
+
+        def recovery_countdown_for(light)
+          seconds = light.recovery_in_seconds
+          return nil unless seconds&.positive?
+
+          LiveDuration.new(seconds: seconds, direction: "until", format: "countdown")
         end
 
         def format_countdown(seconds)

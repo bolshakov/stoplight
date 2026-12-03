@@ -4,7 +4,7 @@ RSpec.describe Stoplight::Admin::Panel::LightCounts do
   subject(:call) { described_class.for(lights) }
 
   def light(color)
-    Stoplight::Admin::Panel::LightSummary.new(id: color.to_s, name: color.to_s, color: color, lock_state: Stoplight::State::UNLOCKED)
+    Stoplight::Admin::Panel::LightSummary.new(id: color.to_s, name: color.to_s, color: color, lock_state: Stoplight::State::UNLOCKED, recovery_scheduled_after: nil, recovery_started_at: nil)
   end
 
   context "when there are no lights" do

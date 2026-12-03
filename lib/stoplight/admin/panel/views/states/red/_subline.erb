@@ -1,0 +1,5 @@
+<% if (countdown = recovery_countdown_for(light)) %>
+  <span data-role="subline" class="light-row-subline block text-gray-400">retry in <%= erb :_live_duration, locals: {live: countdown, text: format_countdown(countdown.seconds)} %></span>
+<% else %>
+  <span data-role="subline" class="light-row-subline block text-gray-400">probe due</span>
+<% end %>
