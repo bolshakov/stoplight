@@ -20,7 +20,7 @@
     <h2 class="light-detail-name min-w-0 truncate text-xl font-semibold"><%= CGI.escapeHTML(light.name) %></h2>
 
     <%= erb state_template_for(light, :status), locals: {light: light} %>
-    <%= erb :_stat_tiles, locals: {traffic_metric: traffic_metric_for(light), last_check: last_check_tile_for(light)} %>
+    <%= erb :_stat_tiles, locals: {light: light, traffic_metric: traffic_metric_for(light), last_check: last_check_tile_for(light)} %>
     <%= erb state_template_for(light, :card), locals: {light: light} %>
   </div>
 </div>

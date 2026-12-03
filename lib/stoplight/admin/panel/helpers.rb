@@ -50,16 +50,33 @@ module Stoplight
         end
 
         def traffic_metric_for(light)
-          TRAFFIC_METRICS.fetch(light.traffic_control_name).call(light)
+          tile = TRAFFIC_METRICS.fetch(light.traffic_control_name).call(light)
+          return tile unless light.color == Stoplight::Color::YELLOW
+
+          tile.with(value: "—", note: "not measured while recovering")
         end
 
         def last_check_tile_for(light)
           seconds = light.last_check_in_seconds
           if seconds
-            StatTile.new(label: "Last check", value: format_duration(seconds), note: "ago", live_seconds: seconds)
+            StatTile.new(label: "Last check", value: format_duration(seconds), note: "ago", live: LiveDuration.new(seconds: seconds, direction: "since", format: "compact"))
           else
             StatTile.new(label: "Last check", value: "never", note: "no check recorded yet")
           end
+        end
+
+        def recovery_tile_for(light)
+          seconds = light.recovery_in_seconds
+          if seconds&.positive?
+            StatTile.new(label: "Recovery in", value: format_countdown(seconds), note: "then one probe is allowed",
+              live: LiveDuration.new(seconds: seconds, direction: "until", format: "countdown"))
+          else
+            StatTile.new(label: "Recovery in", value: "due", note: "next call probes the service")
+          end
+        end
+
+        def format_countdown(seconds)
+          "#{seconds / 60}m #{format("%02d", seconds % 60)}s"
         end
 
         def format_duration(seconds)

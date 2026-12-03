@@ -104,16 +104,13 @@ Feature: Admin Lights Overview
         | color | title      | message                      | comment                                |
         | red   | Locked Red | Light manually locked to red | Override active - all requests blocked |
 
-    Scenario: A red light shows its last error and counts down to recovery
-      Given a light "checkout" configured with:
-        | Cool Off Time | 60 seconds |
-      And light "checkout" enters red state
+    Scenario: A red light shows its last error while it cools off
+      Given a red light "checkout" exists
       And light "checkout" last failed with "Timed out"
-      And 5 seconds have elapsed
       When I visit the lights page
       Then the card for light "checkout" is titled "Last Error"
       And its message is "RuntimeError: Timed out"
-      And its comment is "Will attempt recovery in 55 seconds"
+      And its comment is "Will attempt recovery after cooling period"
 
     Scenario: A red light that failed its recovery probe still shows a card instead of crashing
       Given a light "checkout" configured with:
@@ -150,13 +147,47 @@ Feature: Admin Lights Overview
       When I visit the lights page
       Then the card for light "checkout" is titled "Testing Recovery"
       And its message is "RuntimeError: Timed out"
-      And its comment is "Allowing limited test traffic (1 of 2 requests)"
+      And its comment is "Allowing limited test traffic"
 
     Scenario: A locked light is labelled as locked
       Given a light "checkout" exists
       And light "checkout" is locked to green
       When I visit the lights page
       Then the card for light "checkout" shows "(Locked)"
+
+  Rule: A third tile shows how the light is recovering, or whether it is locked
+
+    Scenario: A red light counts down to its recovery probe
+      Given a light "checkout" configured with:
+        | Cool Off Time | 60 seconds |
+      And light "checkout" has recorded:
+        | Breached At | 5s ago |
+      When I visit the lights page
+      Then the card for light "checkout" shows recovery in "0m 55s"
+
+    Scenario: A yellow light counts its successful probes towards turning green
+      Given a light "checkout" configured with:
+        | Recovery Threshold | 2 |
+      And light "checkout" enters yellow state
+      And 1 request is made to light "checkout"
+      When I visit the lights page
+      Then the card for light "checkout" reports 1 of 2 probes
+
+    Scenario: An unlocked green light follows live traffic
+      Given a light "checkout" exists
+      When I visit the lights page
+      Then the card for light "checkout" shows the lock as "off"
+
+    Scenario Outline: A locked light shows that it is pinned
+      Given a light "checkout" exists
+      And light "checkout" is locked to <color>
+      When I visit the lights page
+      Then the card for light "checkout" shows the lock as "on"
+
+      Examples:
+        | color |
+        | green |
+        | red   |
 
   Rule: The traffic metric matches the light's traffic control strategy
 
@@ -180,6 +211,20 @@ Feature: Admin Lights Overview
         | Traffic Control | Error Rate |
       When I visit the lights page
       Then the card for light "checkout" reports no error rate yet
+
+    # Errors age out of the traffic window during cool-off, so a yellow light has nothing current to report.
+    Scenario Outline: A yellow light does not measure its traffic while recovering
+      Given a light "checkout" configured with:
+        | Traffic Control | <traffic control> |
+        | Cool Off Time   | 1 second          |
+      And light "checkout" enters yellow state
+      When I visit the lights page
+      Then the card for light "checkout" reports its traffic as not measured while recovering
+
+      Examples:
+        | traffic control    |
+        | Consecutive Errors |
+        | Error Rate         |
 
   Rule: Last check is the most recent thing that happened to the light
 

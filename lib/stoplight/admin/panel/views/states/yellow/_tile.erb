@@ -1,0 +1,1 @@
+<%= erb :_stat_tile, locals: {role: "probes", tile: StatTile.new(label: "Probes", value: "#{light.consecutive_successes} of #{light.recovery_threshold}", note: "successes needed to turn green")} %>

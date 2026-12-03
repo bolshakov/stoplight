@@ -59,6 +59,38 @@ RSpec.describe Stoplight::Admin::Panel::Helpers do
       end
     end
 
+    context "with the consecutive errors strategy while yellow" do
+      let(:light) do
+        light_detail(
+          color: Stoplight::Color::YELLOW,
+          traffic_control_name: Stoplight::Domain::TrafficControl::ConsecutiveErrors::NAME.to_s,
+          consecutive_errors: 3
+        )
+      end
+
+      it "reports the failures as not measured" do
+        expect(traffic_metric).to eq(
+          Stoplight::Admin::Panel::StatTile.new(label: "Failures", value: "—", note: "not measured while recovering")
+        )
+      end
+    end
+
+    context "with the error rate strategy while yellow" do
+      let(:light) do
+        light_detail(
+          color: Stoplight::Color::YELLOW,
+          traffic_control_name: Stoplight::Domain::TrafficControl::ErrorRate::NAME.to_s,
+          errors: 4, requests: 412
+        )
+      end
+
+      it "reports the error rate as not measured" do
+        expect(traffic_metric).to eq(
+          Stoplight::Admin::Panel::StatTile.new(label: "Error rate", value: "—", note: "not measured while recovering")
+        )
+      end
+    end
+
     context "with an unrecognized traffic control strategy" do
       let(:light) { light_detail(traffic_control_name: "made_up") }
 
@@ -77,7 +109,8 @@ RSpec.describe Stoplight::Admin::Panel::Helpers do
       it "reports how long ago it was" do
         Timecop.freeze do
           expect(tile).to eq(
-            Stoplight::Admin::Panel::StatTile.new(label: "Last check", value: "45s", note: "ago", live_seconds: 45)
+            Stoplight::Admin::Panel::StatTile.new(label: "Last check", value: "45s", note: "ago",
+              live: Stoplight::Admin::Panel::LiveDuration.new(seconds: 45, direction: "since", format: "compact"))
           )
         end
       end
@@ -91,6 +124,65 @@ RSpec.describe Stoplight::Admin::Panel::Helpers do
           Stoplight::Admin::Panel::StatTile.new(label: "Last check", value: "never", note: "no check recorded yet")
         )
       end
+    end
+  end
+
+  describe "#recovery_tile_for" do
+    subject(:tile) { helper.recovery_tile_for(light) }
+
+    context "while the cool-off is still running" do
+      let(:light) { light_detail(color: Stoplight::Color::RED, recovery_scheduled_after: Time.now.utc + 63) }
+
+      it "counts down to the next probe" do
+        Timecop.freeze do
+          expect(tile).to eq(
+            Stoplight::Admin::Panel::StatTile.new(label: "Recovery in", value: "1m 03s", note: "then one probe is allowed",
+              live: Stoplight::Admin::Panel::LiveDuration.new(seconds: 63, direction: "until", format: "countdown"))
+          )
+        end
+      end
+    end
+
+    context "once the cool-off has run out" do
+      let(:light) { light_detail(color: Stoplight::Color::RED, recovery_scheduled_after: Time.now.utc - 1) }
+
+      it "reports the probe as due without counting" do
+        expect(tile).to eq(
+          Stoplight::Admin::Panel::StatTile.new(label: "Recovery in", value: "due", note: "next call probes the service")
+        )
+      end
+    end
+
+    context "with no recovery scheduled" do
+      let(:light) { light_detail(color: Stoplight::Color::RED, recovery_scheduled_after: nil) }
+
+      it "reports the probe as due without counting" do
+        expect(tile).to eq(
+          Stoplight::Admin::Panel::StatTile.new(label: "Recovery in", value: "due", note: "next call probes the service")
+        )
+      end
+    end
+  end
+
+  describe "#format_countdown" do
+    it "pads seconds under a minute behind a zero minute as 0m 05s" do
+      expect(helper.format_countdown(5)).to eq("0m 05s")
+    end
+
+    it "formats just under the minute boundary as 0m 59s" do
+      expect(helper.format_countdown(59)).to eq("0m 59s")
+    end
+
+    it "formats at the minute boundary as 1m 00s" do
+      expect(helper.format_countdown(60)).to eq("1m 00s")
+    end
+
+    it "formats minutes and seconds as 1m 03s" do
+      expect(helper.format_countdown(63)).to eq("1m 03s")
+    end
+
+    it "keeps counting in minutes past the hour as 60m 00s" do
+      expect(helper.format_countdown(3600)).to eq("60m 00s")
     end
   end
 

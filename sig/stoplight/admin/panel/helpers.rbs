@@ -9,9 +9,11 @@ module Stoplight
         def selected_light: (Array[LightSummary]) -> LightSummary?
         def light_counts: (Array[LightSummary]) -> Array[LightCounts]
         def find_light: (Array[LightSummary], String) -> LightSummary
-        def state_template_for: (LightSummary | LightDetail, :status | :card part) -> Symbol
+        def state_template_for: (LightSummary | LightDetail, :status | :card | :tile part) -> Symbol
         def traffic_metric_for: (LightDetail) -> StatTile
         def last_check_tile_for: (LightDetail) -> StatTile
+        def recovery_tile_for: (LightDetail) -> StatTile
+        def format_countdown: (Integer seconds) -> String
         def format_duration: (Integer seconds) -> String
         def system_url: (String system_id, String path) -> String
         def asset_path: (String) -> String
