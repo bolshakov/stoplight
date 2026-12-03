@@ -260,11 +260,11 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
 
       get "/systems/#{system_id}/lights/#{Stoplight::Domain::Id.for("checkout")}"
 
-      countdown = document.at_css('[data-role="comment"] [data-controller="live-duration"]')
+      countdown = document.at_css('[data-role="recovery"] [data-role="stat-value"]')
+      expect(countdown["data-controller"]).to eq("live-duration")
       expect(countdown["data-live-duration-seconds-value"].to_i).to be_within(1).of(600)
       expect(countdown["data-live-duration-direction-value"]).to eq("until")
-      expect(countdown["data-live-duration-format-value"]).to eq("seconds")
-      expect(countdown.text).to eq("#{countdown["data-live-duration-seconds-value"]} seconds")
+      expect(countdown["data-live-duration-format-value"]).to eq("countdown")
     end
 
     it "leaves a last check of never static" do

@@ -3,10 +3,10 @@
 module Stoplight
   class Admin
     class Panel
-      StatTile = Data.define(:label, :value, :note, :live_seconds)
+      StatTile = Data.define(:label, :value, :note, :live)
 
       class StatTile
-        def initialize(label:, value:, note:, live_seconds: nil) = super
+        def initialize(label:, value:, note:, live: nil) = super
       end
     end
   end

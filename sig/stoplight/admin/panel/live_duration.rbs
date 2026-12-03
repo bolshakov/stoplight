@@ -1,0 +1,15 @@
+module Stoplight
+  class Admin
+    class Panel
+      class LiveDuration < Data
+        attr_reader seconds: Integer
+        attr_reader direction: "since" | "until"
+        attr_reader format: "compact" | "countdown"
+
+        def self.new: (seconds: Integer, direction: "since" | "until", format: "compact" | "countdown") -> instance
+
+        def initialize: (seconds: Integer, direction: "since" | "until", format: "compact" | "countdown") -> void
+      end
+    end
+  end
+end

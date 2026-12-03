@@ -176,7 +176,3 @@ end
 Given("{light} has been removed") do |light|
   pending
 end
-
-Given("{int} second(s) have elapsed") do |seconds|
-  sleep(seconds)
-end

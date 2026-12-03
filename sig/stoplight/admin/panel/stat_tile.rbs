@@ -5,11 +5,11 @@ module Stoplight
         attr_reader label: String
         attr_reader value: String
         attr_reader note: String?
-        attr_reader live_seconds: Integer?
+        attr_reader live: LiveDuration?
 
-        def self.new: (label: String, value: String, note: String?, ?live_seconds: Integer?) -> instance
+        def self.new: (label: String, value: String, note: String?, ?live: LiveDuration?) -> instance
 
-        def initialize: (label: String, value: String, note: String?, ?live_seconds: Integer?) -> void
+        def initialize: (label: String, value: String, note: String?, ?live: LiveDuration?) -> void
       end
     end
   end

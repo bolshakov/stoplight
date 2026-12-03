@@ -80,6 +80,12 @@ Then("the card for {light} reports no error rate yet") do |light|
   expect(traffic_metric.at_css('[data-role="stat-value"]').text.strip).to eq("—")
 end
 
+Then("the card for {light} reports its traffic as not measured while recovering") do |light|
+  traffic_metric = light_detail(light).at_css('[data-role="traffic-metric"]')
+  expect(traffic_metric.at_css('[data-role="stat-value"]').text.strip).to eq("—")
+  expect(traffic_metric.text).to include("not measured while recovering")
+end
+
 Then("the card for {light} shows a threshold of {int}") do |light, threshold|
   pending
 end
@@ -91,6 +97,21 @@ end
 Then("the card for {light} shows a last check of {string}") do |light, last_check|
   last_check_tile = light_detail(light).at_css('[data-role="last-check"]')
   expect(last_check_tile.at_css('[data-role="stat-value"]').text.strip).to eq(last_check)
+end
+
+Then("the card for {light} shows recovery in {string}") do |light, recovery_in|
+  recovery_tile = light_detail(light).at_css('[data-role="recovery"]')
+  expect(recovery_tile.at_css('[data-role="stat-value"]').text.strip).to eq(recovery_in)
+end
+
+Then("the card for {light} reports {int} of {int} probes") do |light, successes, needed|
+  probes_tile = light_detail(light).at_css('[data-role="probes"]')
+  expect(probes_tile.at_css('[data-role="stat-value"]').text.strip).to eq("#{successes} of #{needed}")
+end
+
+Then("the card for {light} shows the lock as {string}") do |light, lock|
+  lock_tile = light_detail(light).at_css('[data-role="lock"]')
+  expect(lock_tile.at_css('[data-role="stat-value"]').text.strip).to eq(lock)
 end
 
 Then("the {string} control is disabled") do |control|

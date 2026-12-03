@@ -1,4 +1,5 @@
 <div class="light-detail-tiles grid grid-cols-3 gap-3 mt-5">
   <%= erb :_stat_tile, locals: {role: "traffic-metric", tile: traffic_metric} %>
   <%= erb :_stat_tile, locals: {role: "last-check", tile: last_check} %>
+  <%= erb state_template_for(light, :tile), locals: {light: light} %>
 </div>
