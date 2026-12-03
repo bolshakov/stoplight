@@ -27,7 +27,9 @@ module Stoplight
               id: config.id,
               name: config.name,
               color: state_snapshot.color,
-              lock_state: state_snapshot.locked_state
+              lock_state: state_snapshot.locked_state,
+              recovery_scheduled_after: state_snapshot.recovery_scheduled_after,
+              recovery_started_at: state_snapshot.recovery_started_at
             )
           end
 

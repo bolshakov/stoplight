@@ -6,12 +6,16 @@ module Stoplight
         attr_reader name: String
         attr_reader color: Domain::color
         attr_reader lock_state: Domain::state
+        attr_reader recovery_scheduled_after: Time?
+        attr_reader recovery_started_at: Time?
 
         def self.new: (
             id: String,
             name: String,
             color: Domain::color,
             lock_state: Domain::state,
+            recovery_scheduled_after: Time?,
+            recovery_started_at: Time?,
           ) -> instance
 
         def initialize: (
@@ -19,9 +23,13 @@ module Stoplight
             name: String,
             color: Domain::color,
             lock_state: Domain::state,
+            recovery_scheduled_after: Time?,
+            recovery_started_at: Time?,
           ) -> void
 
         def locked?: -> bool
+        def recovery_in_seconds: -> Integer?
+        def recovering_for_seconds: -> Integer?
       end
     end
   end

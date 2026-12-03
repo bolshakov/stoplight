@@ -164,6 +164,36 @@ RSpec.describe Stoplight::Admin::Panel::Helpers do
     end
   end
 
+  describe "#recovery_countdown_for" do
+    subject(:countdown) { helper.recovery_countdown_for(light) }
+
+    context "while the cool-off is still running" do
+      let(:light) { light_detail(color: Stoplight::Color::RED, recovery_scheduled_after: Time.now.utc + 63) }
+
+      it "counts down the remaining seconds" do
+        Timecop.freeze do
+          expect(countdown).to eq(Stoplight::Admin::Panel::LiveDuration.new(seconds: 63, direction: "until", format: "countdown"))
+        end
+      end
+    end
+
+    context "once the cool-off has run out" do
+      let(:light) { light_detail(color: Stoplight::Color::RED, recovery_scheduled_after: Time.now.utc - 1) }
+
+      it "has nothing left to count down" do
+        expect(countdown).to be_nil
+      end
+    end
+
+    context "with no recovery scheduled" do
+      let(:light) { light_detail(color: Stoplight::Color::RED, recovery_scheduled_after: nil) }
+
+      it "has nothing to count down" do
+        expect(countdown).to be_nil
+      end
+    end
+  end
+
   describe "#format_countdown" do
     it "pads seconds under a minute behind a zero minute as 0m 05s" do
       expect(helper.format_countdown(5)).to eq("0m 05s")

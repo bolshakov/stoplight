@@ -48,6 +48,14 @@ Then("the system switcher does not offer the default system") do
   pending
 end
 
+Then("the row for {light} reads {string}") do |light, note|
+  expect(light_row(light).at_css('[data-role="subline"]')&.text&.strip).to eq(note)
+end
+
+Then("the row for {light} has no note") do |light|
+  expect(light_row(light).at_css('[data-role="subline"]')).to be_nil
+end
+
 Then("the card for {light} is titled {string}") do |light, title|
   expect(light_detail(light).at_css('[data-role="title"]').text).to eq(title)
 end

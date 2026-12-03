@@ -74,6 +74,11 @@
   font-weight: 600;
 }
 
+.light-row-subline {
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
 li[data-color="green"] .light-row[aria-current="page"] {
   border-left-color: var(--color-green-600);
 }
