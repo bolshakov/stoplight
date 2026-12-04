@@ -46,6 +46,20 @@ Then("the detail pane shows {light}") do |light|
   expect(light_detail(light)).not_to be_nil
 end
 
+Then("the detail screen shows position {string}") do |position|
+  expect(document.at_css('[data-screen="detail"] [data-role="light-position"]')&.text&.strip).to eq(position)
+end
+
+Then("the detail screen shows no position") do
+  expect(document.at_css('[data-screen="detail"]')).not_to be_nil
+  expect(document.at_css('[data-role="light-position"]')).to be_nil
+end
+
+Then("I am on the list screen") do
+  expect(document.at_css('[data-screen="list"]')).not_to be_nil
+  expect(document.at_css('[data-role="back-to-lights"]')).to be_nil
+end
+
 Then("no light is marked current") do
   current_rows = document.css('[data-role="light-row"]').select { |row| row.at_css("a[aria-current]") }
   expect(current_rows.map { |row| row["data-light"] }).to be_empty

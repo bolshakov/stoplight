@@ -238,6 +238,14 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
       expect(elapsed["data-live-duration-direction-value"]).to eq("since")
       expect(elapsed["data-live-duration-format-value"]).to eq("compact")
     end
+
+    it "marks the list screen inside the frame for a Turbo-Frame request" do
+      system.register("beta")
+
+      get "/systems/#{system_id}/lights", {}, "HTTP_TURBO_FRAME" => "light-detail"
+
+      expect(document.at_css('turbo-frame#light-detail [data-screen="list"]')).not_to be_nil
+    end
   end
 
   describe "GET /systems/:system_id/lights/:light_id" do
@@ -276,6 +284,14 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
       expect(document.at_css('[data-role="light-detail"]')["data-light"]).to eq("beta")
       expect(document.at_css("header")).to be_nil
       expect(document.css("link[rel=stylesheet]")).to be_empty
+    end
+
+    it "marks the detail screen and carries its back link inside the frame for a Turbo-Frame request" do
+      system.register("beta")
+
+      get "/systems/#{system_id}/lights/#{Stoplight::Domain::Id.for("beta")}", {}, "HTTP_TURBO_FRAME" => "light-detail"
+
+      expect(document.at_css('turbo-frame#light-detail [data-screen="detail"] [data-role="back-to-lights"]')).not_to be_nil
     end
 
     it "hands the last check's elapsed seconds to the page so it keeps counting up" do
