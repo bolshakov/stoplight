@@ -8,6 +8,9 @@ module Stoplight
         def dependencies: -> Dependencies
         def selected_light: (Array[LightSummary]) -> LightSummary?
         def light_counts: (Array[LightSummary]) -> Array[LightCounts]
+        def color_filter: -> ColorFilter
+        def light_url_for: (String light_id, ColorFilter) -> String
+        def filter_url_for: (String? chosen_light_id, ColorFilter) -> String
         def find_light: (Array[LightSummary], String) -> LightSummary
         def state_template_for: (LightSummary | LightDetail, :status | :card | :tile | :subline part) -> Symbol
         def traffic_metric_for: (LightDetail) -> StatTile

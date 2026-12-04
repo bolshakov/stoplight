@@ -32,7 +32,7 @@ Feature: Admin Lights Overview
         | Cache Layer     |
         | Payment Gateway |
 
-    Scenario: Each color is counted and shown as a percentage
+    Scenario: Each color is counted, with its share of all lights as a tooltip
       Given the following lights exist:
         | Name            | Color  |
         | Payment Gateway | red    |
@@ -40,20 +40,167 @@ Feature: Admin Lights Overview
         | Cache Layer     | green  |
         | Backup Service  | green  |
       When I visit the lights page
-      Then the counts are:
-        | red    | 1 |
-        | yellow | 1 |
-        | green  | 2 |
-      And the percentages are:
-        | red    | 25 |
-        | yellow | 25 |
-        | green  | 50 |
+      Then the color chips read:
+        | color  | label | title         | screen reader   |
+        | all    | All 4 |               |                 |
+        | red    | 1     | 25% of lights | , 25% of lights |
+        | yellow | 1     | 25% of lights | , 25% of lights |
+        | green  | 2     | 50% of lights | , 50% of lights |
+
+    Scenario: A distribution bar under the counts splits into each color's share of all lights
+      Given the following lights exist:
+        | Name            | Color |
+        | Payment Gateway | red   |
+        | Cache Layer     | green |
+        | Backup Service  | green |
+        | Audit Logging   | green |
+      When I visit the lights page
+      Then the distribution shows:
+        | red   | 25 |
+        | green | 75 |
+
+    Scenario: The distribution bar keeps showing every light while the list is filtered
+      Given the following lights exist:
+        | Name            | Color |
+        | Payment Gateway | red   |
+        | Cache Layer     | green |
+      When I visit the lights page
+      And I filter the lights by green
+      Then the distribution shows:
+        | red   | 50 |
+        | green | 50 |
+
+    Scenario: The distribution bar takes each color's rounded-up share even when the shares exceed 100%
+      Given the following lights exist:
+        | Name            | Color  |
+        | Payment Gateway | red    |
+        | Search Index    | yellow |
+        | Cache Layer     | green  |
+      When I visit the lights page
+      Then the distribution shows:
+        | red    | 34 |
+        | yellow | 34 |
+        | green  | 34 |
 
     Scenario: Percentages round up so a single light is never reported as zero percent
       Given 200 green lights exist
       And a red light "Payment Gateway" exists
       When I visit the lights page
       Then the red percentage is 1
+
+  Rule: The color counts filter the list to one color at a time
+
+    Scenario: Filtering by a color lists only that color and keeps every count
+      Given the following lights exist:
+        | Name            | Color |
+        | Payment Gateway | red   |
+        | Cache Layer     | green |
+        | Backup Service  | green |
+      When I visit the lights page
+      And I filter the lights by green
+      Then the lights are listed in this order:
+        | Backup Service |
+        | Cache Layer    |
+      And the green filter is active
+      And the counts are:
+        | red    | 1 |
+        | yellow | 0 |
+        | green  | 2 |
+
+    Scenario Outline: A locked light is filtered by the color it is locked to
+      Given a <other> light "checkout" exists
+      And light "checkout" is locked to <color>
+      And a <other> light "billing" exists
+      When I visit the lights page
+      And I filter the lights by <color>
+      Then the lights are listed in this order:
+        | checkout |
+
+      Examples:
+        | color | other |
+        | red   | green |
+        | green | red   |
+
+    Scenario: Choosing the active filter again shows every light
+      Given the following lights exist:
+        | Name            | Color |
+        | Payment Gateway | red   |
+        | Cache Layer     | green |
+      When I visit the lights page
+      And I filter the lights by green
+      And I filter the lights by green
+      Then the lights are listed in this order:
+        | Payment Gateway |
+        | Cache Layer     |
+      And no color filter is active
+
+    Scenario: Showing all lights clears the filter
+      Given the following lights exist:
+        | Name            | Color |
+        | Payment Gateway | red   |
+        | Cache Layer     | green |
+      When I visit the lights page
+      And I select light "Cache Layer"
+      And I filter the lights by red
+      And I show all lights
+      Then the lights are listed in this order:
+        | Payment Gateway |
+        | Cache Layer     |
+      And no color filter is active
+      And the detail pane shows light "Cache Layer"
+
+    Scenario: Filtering before selecting a light shows the first light of that color
+      Given the following lights exist:
+        | Name            | Color |
+        | Payment Gateway | red   |
+        | Cache Layer     | green |
+      When I visit the lights page
+      And I filter the lights by green
+      Then the detail pane shows light "Cache Layer"
+
+    Scenario: Selecting a light keeps the filter
+      Given the following lights exist:
+        | Name            | Color |
+        | Payment Gateway | red   |
+        | Cache Layer     | green |
+        | Backup Service  | green |
+      When I visit the lights page
+      And I filter the lights by green
+      And I select light "Cache Layer"
+      Then the detail pane shows light "Cache Layer"
+      And the lights are listed in this order:
+        | Backup Service |
+        | Cache Layer    |
+
+    Scenario: A selected light stays in the detail pane when the filter hides its row
+      Given the following lights exist:
+        | Name            | Color |
+        | Payment Gateway | red   |
+        | Cache Layer     | green |
+      When I visit the lights page
+      And I select light "Payment Gateway"
+      And I filter the lights by green
+      Then the lights are listed in this order:
+        | Cache Layer |
+      And the detail pane shows light "Payment Gateway"
+      And no light is marked current
+
+    Scenario: A filter that matches no light says so and offers to clear it
+      Given the following lights exist:
+        | Name            | Color |
+        | Payment Gateway | red   |
+        | Cache Layer     | green |
+      When I visit the lights page
+      And I select light "Cache Layer"
+      And I filter the lights by yellow
+      Then I see "No lights match"
+      And no lights are listed
+      When I clear the filters
+      Then the lights are listed in this order:
+        | Payment Gateway |
+        | Cache Layer     |
+      And no color filter is active
+      And the detail pane shows light "Cache Layer"
 
   Rule: Each row says in a few words what the light is doing, when there is something to say
 
@@ -97,6 +244,7 @@ Feature: Admin Lights Overview
       Then I see "No lights found"
       And I am told to check that the admin uses the same data store as the application
       And I see no color counts
+      And I see no distribution
 
     # A system with no lights still renders - it is configured, just idle.
     Scenario: A configured system has no lights of its own
