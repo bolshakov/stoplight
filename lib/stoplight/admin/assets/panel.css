@@ -13,6 +13,12 @@
   min-height: 0;
 }
 
+.read-only-badge {
+  gap: 6px;
+  font-size: 11.5px;
+  letter-spacing: .02em;
+}
+
 .light-card {
   grid-template-columns: 300px 1fr;
 }

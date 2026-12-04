@@ -41,6 +41,12 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
       expect(document.css('[data-role="empty-state"]')).to be_empty
     end
 
+    it "does not mark the header as read-only when changes are allowed" do
+      get "/systems/#{system_id}/lights"
+
+      expect(document.at_css('header [data-role="read-only-badge"]')).to be_nil
+    end
+
     it "marks a green row" do
       system.register("checkout")
 
@@ -410,6 +416,12 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
       get "/systems/#{system_id}/lights"
 
       expect(last_response.status).to eq(200)
+    end
+
+    it "marks the header as read-only" do
+      get "/systems/#{system_id}/lights"
+
+      expect(document.at_css('header [data-role="read-only-badge"]')&.text&.strip).to eq("Read-only")
     end
 
     it "still answers HEAD requests" do

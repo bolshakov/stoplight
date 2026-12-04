@@ -19,10 +19,19 @@
   </head>
   <body class="panel-page bg-gray-50 text-gray-900 antialiased">
     <header class="flex flex-wrap items-center justify-between p-4 bg-white border-b border-gray-200">
-      <a href="<%= url("/", false) %>" class="flex items-center gap-3">
-        <span class="text-2xl" aria-hidden="true">🚦</span>
-        <span class="text-2xl font-semibold whitespace-nowrap">Stoplight Admin</span>
-      </a>
+      <div class="flex items-center gap-3">
+        <a href="<%= url("/", false) %>" class="flex items-center gap-3">
+          <span class="text-2xl" aria-hidden="true">🚦</span>
+          <span class="text-2xl font-semibold whitespace-nowrap">Stoplight Admin</span>
+        </a>
+
+        <% if settings.read_only? %>
+          <span data-role="read-only-badge" class="read-only-badge inline-flex items-center px-2.5 py-1 rounded-full bg-gray-100 text-gray-600 font-semibold">
+            <svg class="w-3 h-3 shrink-0" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            Read-only
+          </span>
+        <% end %>
+      </div>
     </header>
 
     <main class="panel-main">

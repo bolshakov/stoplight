@@ -15,6 +15,7 @@ module AdminWorld
   def reset!
     Stoplight.__stoplight__reset!
     Stoplight::Admin.__stoplight__reset_systems!
+    Stoplight::Admin.configure { |config| config.read_only = false }
     DatabaseCleaner[:redis].db = redis
     DatabaseCleaner.clean_with(:deletion)
   end

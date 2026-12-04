@@ -71,6 +71,10 @@ Then("the {color} percentage is {int}") do |color, percentage|
   expect(color_count(color.to_s)["title"]).to eq("#{percentage}% of lights")
 end
 
+Then("the header says the panel is read-only") do
+  expect(document.at_css('header [data-role="read-only-badge"]')&.text&.strip).to eq("Read-only")
+end
+
 Then("no system switcher is shown") do
   pending
 end
