@@ -202,6 +202,64 @@ Feature: Admin Lights Overview
       And no color filter is active
       And the detail pane shows light "Cache Layer"
 
+  Rule: A selected light's detail shows its place in the list and a way back to it
+
+    Scenario: The detail screen counts the light's place among the listed lights
+      Given the following lights exist:
+        | Name            | Color |
+        | Payment Gateway | red   |
+        | Cache Layer     | green |
+        | Backup Service  | green |
+      When I visit the lights page
+      And I select light "Backup Service"
+      Then the detail screen shows position "2 of 3"
+
+    Scenario: The detail screen counts only the lights the filter lists
+      Given the following lights exist:
+        | Name            | Color |
+        | Payment Gateway | red   |
+        | Cache Layer     | green |
+        | Backup Service  | green |
+      When I visit the lights page
+      And I filter the lights by green
+      And I select light "Backup Service"
+      Then the detail screen shows position "1 of 2"
+
+    Scenario: A light the filter hides has no place to count
+      Given the following lights exist:
+        | Name            | Color |
+        | Payment Gateway | red   |
+        | Cache Layer     | green |
+      When I visit the lights page
+      And I select light "Payment Gateway"
+      And I filter the lights by green
+      Then the detail screen shows no position
+
+    Scenario: Going back from the detail screen returns to the list
+      Given the following lights exist:
+        | Name            | Color |
+        | Payment Gateway | red   |
+        | Cache Layer     | green |
+      When I visit the lights page
+      And I select light "Cache Layer"
+      And I go back to the lights
+      Then I am on the list screen
+      And no color filter is active
+
+    Scenario: Going back from the detail screen keeps the filter
+      Given the following lights exist:
+        | Name            | Color |
+        | Payment Gateway | red   |
+        | Cache Layer     | green |
+      When I visit the lights page
+      And I select light "Payment Gateway"
+      And I filter the lights by green
+      And I go back to the lights
+      Then I am on the list screen
+      And the green filter is active
+      And the lights are listed in this order:
+        | Cache Layer |
+
   Rule: Each row says in a few words what the light is doing, when there is something to say
 
     Scenario: An unlocked green light's row has nothing to add

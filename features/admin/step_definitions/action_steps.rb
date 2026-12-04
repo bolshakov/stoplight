@@ -28,6 +28,10 @@ When("I select {light}") do |light|
   follow(light_row(light)&.at_css("a"), "row link for #{light.name}")
 end
 
+When("I go back to the lights") do
+  follow(document.at_css('[data-role="back-to-lights"]'), "back link")
+end
+
 When("I open the actions for {light}") do |light|
   pending
 end

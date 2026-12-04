@@ -3,8 +3,8 @@
 <% else %>
   <% color_counts = light_counts(lights) %>
   <turbo-frame id="light-detail" class="light-frame">
-    <div class="light-card grid bg-white border border-gray-200 h-full">
-      <div class="light-pane bg-gray-50 border-r border-gray-200 overflow-y-auto">
+    <div class="light-card grid bg-white border border-gray-200 h-full" data-screen="<%= chosen_light_id ? "detail" : "list" %>">
+      <div class="light-pane light-list-pane bg-gray-50 border-r border-gray-200 overflow-y-auto">
         <div data-role="color-counts" role="group" aria-label="Filter by color" class="flex flex-wrap items-center gap-1 px-3 py-2 text-xs">
           <a
             data-role="all-count" data-color="all"
@@ -70,6 +70,21 @@
           </nav>
         <% end %>
       </div>
+
+      <% if chosen_light_id %>
+        <% position = light_position(listed_lights, chosen_light_id) %>
+        <div class="light-detail-bar items-center border-b border-gray-200">
+          <a
+            data-role="back-to-lights"
+            href="<%= CGI.escapeHTML(filter_url_for(nil, filter)) %>"
+            data-turbo-action="advance"
+            class="light-detail-back inline-flex items-center text-gray-700"
+          ><span aria-hidden="true">‹</span> Lights</a>
+          <% if position %>
+            <span data-role="light-position" class="light-detail-position text-gray-400"><%= position %> of <%= listed_lights.size %></span>
+          <% end %>
+        </div>
+      <% end %>
 
       <div class="light-pane light-detail-pane overflow-y-auto">
         <%= erb :_light_detail, locals: {light: selected_light} %>
