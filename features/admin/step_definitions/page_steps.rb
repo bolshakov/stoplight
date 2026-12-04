@@ -16,8 +16,39 @@ Then("I see no color counts") do
   expect(document.css('[data-role="color-count"]')).to be_empty
 end
 
+Then("I see no distribution") do
+  expect(document.at_css('[data-role="distribution"]')).to be_nil
+end
+
+Then("the distribution shows:") do |table|
+  segments = document.css('[data-role="distribution"] [data-role="distribution-segment"]')
+  widths = segments.map { |segment| [segment["data-color"], segment["style"].to_s[/\Awidth: (\d+)%\z/, 1]] }
+  expect(widths).to eq(table.raw)
+end
+
 Then("the lights are listed in this order:") do |table|
   expect(listed_light_names).to eq(table.raw.map(&:first))
+end
+
+Then("no lights are listed") do
+  expect(listed_light_names).to be_empty
+end
+
+Then("the {color} filter is active") do |color|
+  expect(active_filters).to eq([color.to_s])
+end
+
+Then("no color filter is active") do
+  expect(active_filters).to eq(["all"])
+end
+
+Then("the detail pane shows {light}") do |light|
+  expect(light_detail(light)).not_to be_nil
+end
+
+Then("no light is marked current") do
+  current_rows = document.css('[data-role="light-row"]').select { |row| row.at_css("a[aria-current]") }
+  expect(current_rows.map { |row| row["data-light"] }).to be_empty
 end
 
 Then("the counts are:") do |table|
@@ -26,14 +57,18 @@ Then("the counts are:") do |table|
   end
 end
 
-Then("the percentages are:") do |table|
-  table.raw.each do |color, percentage|
-    expect(color_count(color)["data-percentage"]).to eq(percentage)
+Then("the color chips read:") do |table|
+  chips = document.css('[data-role="color-counts"] [data-color]')
+  actual = [table.headers] + chips.map do |chip|
+    screen_reader = chip.css(".sr-only").text
+    label = chip.text.sub(screen_reader, "").split.join(" ")
+    [chip["data-color"], label, chip["title"].to_s, screen_reader]
   end
+  table.diff!(actual)
 end
 
 Then("the {color} percentage is {int}") do |color, percentage|
-  expect(color_count(color.to_s)["data-percentage"]).to eq(percentage.to_s)
+  expect(color_count(color.to_s)["title"]).to eq("#{percentage}% of lights")
 end
 
 Then("no system switcher is shown") do

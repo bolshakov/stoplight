@@ -332,6 +332,65 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
     end
   end
 
+  describe "filtering by color on a system with no lights" do
+    it "explains that no lights exist rather than that none match" do
+      get "/systems/#{system_id}/lights", color: "red"
+
+      expect(last_response).to be_ok
+      expect(last_response.body).to include("No lights found")
+      expect(document.at_css('[data-role="no-match"]')).to be_nil
+    end
+  end
+
+  describe "filtering by color" do
+    def register_red(name)
+      light = system.register(name, threshold: 1)
+      light.run { raise "boom" }
+    rescue
+      light
+    end
+
+    def listed_names
+      document.css('[data-role="light-row"]').map { |row| row["data-light"] }
+    end
+
+    before do
+      system.register("alpha")
+      register_red("zulu")
+    end
+
+    it "selects the first light of the filtered color" do
+      get "/systems/#{system_id}/lights", color: "green"
+
+      expect(listed_names).to eq(["alpha"])
+      expect(document.at_css('[data-role="light-detail"]')["data-light"]).to eq("alpha")
+    end
+
+    it "still shows the first light in the detail pane when nothing matches" do
+      get "/systems/#{system_id}/lights", color: "yellow"
+
+      expect(listed_names).to be_empty
+      expect(document.at_css('[data-role="no-match"]')).not_to be_nil
+      expect(document.at_css('[data-role="light-detail"]')["data-light"]).to eq("zulu")
+    end
+
+    it "ignores a value that names no color, without echoing it" do
+      get "/systems/#{system_id}/lights", color: "<script>alert(1)</script>"
+
+      expect(last_response).to be_ok
+      expect(last_response.body).not_to include("alert(1)")
+      expect(listed_names).to eq(%w[zulu alpha])
+      expect(document.at_css('[data-role="all-count"]')["aria-current"]).to eq("true")
+    end
+
+    it "ignores a value that is not a string" do
+      get "/systems/#{system_id}/lights", color: ["red"]
+
+      expect(last_response).to be_ok
+      expect(listed_names).to eq(%w[zulu alpha])
+    end
+  end
+
   describe "read-only mode" do
     around do |example|
       Stoplight::Admin.configure { |config| config.read_only = true }

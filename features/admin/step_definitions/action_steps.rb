@@ -12,6 +12,22 @@ When("I visit the lights page for system {string}") do |system_name|
   get lights_path(system_named(system_name))
 end
 
+When("I filter the lights by {color}") do |color|
+  follow(color_count(color.to_s), "#{color} filter chip")
+end
+
+When("I show all lights") do
+  follow(document.at_css('[data-role="all-count"]'), "All chip")
+end
+
+When("I clear the filters") do
+  follow(document.at_css('[data-role="no-match"] a'), "Clear filters link")
+end
+
+When("I select {light}") do |light|
+  follow(light_row(light)&.at_css("a"), "row link for #{light.name}")
+end
+
 When("I open the actions for {light}") do |light|
   pending
 end

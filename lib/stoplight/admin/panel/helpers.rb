@@ -41,6 +41,22 @@ module Stoplight
           LightCounts.for(lights)
         end
 
+        def color_filter
+          ColorFilter.parse(params[:color])
+        end
+
+        def light_url_for(light_id, filter)
+          system_url(current_system_id, "/lights/#{light_id}#{filter.query_string}")
+        end
+
+        def filter_url_for(chosen_light_id, filter)
+          if chosen_light_id
+            light_url_for(chosen_light_id, filter)
+          else
+            system_url(current_system_id, "/lights#{filter.query_string}")
+          end
+        end
+
         def find_light(lights, light_id)
           lights.find(-> { halt 404 }) { |light| light.id == light_id }
         end

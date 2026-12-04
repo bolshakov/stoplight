@@ -78,6 +78,15 @@ module AdminWorld
     document.at_css(%([data-role="color-count"][data-color="#{color}"]))
   end
 
+  def follow(link, description)
+    expect(link).not_to be_nil, "expected a #{description} on the page"
+    get link["href"]
+  end
+
+  def active_filters
+    document.css('[data-role="color-counts"] [aria-current="true"]').map { |chip| chip["data-color"] }
+  end
+
   def fail_request(light, message = "Service unavailable")
     light.run { raise message }
   rescue RuntimeError, Stoplight::Error::RedLight

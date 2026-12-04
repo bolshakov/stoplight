@@ -1,0 +1,21 @@
+module Stoplight
+  class Admin
+    class Panel
+      class ColorFilter < Data
+        attr_reader color: Domain::color?
+
+        def self.new: (color: Domain::color?) -> instance
+
+        def initialize: (color: Domain::color?) -> void
+
+        NONE: ColorFilter
+
+        def self.parse: (untyped value) -> ColorFilter
+
+        def apply: (Array[LightSummary]) -> Array[LightSummary]
+        def toggle: (Domain::color) -> ColorFilter
+        def query_string: -> String
+      end
+    end
+  end
+end
