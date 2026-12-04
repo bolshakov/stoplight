@@ -9,7 +9,6 @@ Feature: Admin Read-Only Mode
 
   Rule: Reading works exactly as normal
 
-    @wip
     Scenario: Every light stays visible
       When I visit the lights page
       Then I see light "checkout"
@@ -20,6 +19,12 @@ Feature: Admin Read-Only Mode
       When I request the lights JSON
       Then the request succeeds
       And the payload includes light "checkout"
+
+  Rule: The header says so
+
+    Scenario: The header marks the panel as read-only
+      When I visit the lights page
+      Then the header says the panel is read-only
 
   Rule: Controls lose their action, not their place
 
@@ -63,7 +68,6 @@ Feature: Admin Read-Only Mode
 
     # There are no users and no authentication here. Anyone who reaches the panel reads
     # every light name and every error message, including anything an exception leaked.
-    @wip
     Scenario: A viewer can still read everything
       Given a red light "billing" exists
       And light "billing" last failed with "Customer 4242 not found"

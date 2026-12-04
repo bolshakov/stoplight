@@ -9,7 +9,8 @@ Given("an admin panel backed by a persistent data store") do
 end
 
 Given("an admin panel in read-only mode") do
-  pending
+  step "an admin panel backed by a persistent data store"
+  Stoplight::Admin.configure { |config| config.read_only = true }
 end
 
 Given("STOPLIGHT_ADMIN_READ_ONLY is set to {string}") do |value|
