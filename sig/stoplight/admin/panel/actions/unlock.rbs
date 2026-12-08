@@ -1,0 +1,15 @@
+module Stoplight
+  class Admin
+    class Panel
+      module Actions
+        class Unlock
+          @storage: Wiring::System::Storage
+
+          def initialize: (storage: Wiring::System::Storage) -> void
+
+          def call: (Domain::Config) -> void
+        end
+      end
+    end
+  end
+end

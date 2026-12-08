@@ -57,6 +57,20 @@ module Stoplight
 
         erb :lights, layout: !turbo_frame_request?, locals: {lights:, listed_lights:, filter:, selected_light: detail, chosen_light_id: summary.id}
       end
+
+      patch "/systems/:system_id/lights/:light_id/lock" do
+        config = dependencies.config_registry.find_by_id(T.must(params[:light_id])) || halt(404)
+        dependencies.lock_action.call(config, lock_color)
+
+        redirect system_url(current_system_id, "/lights"), 303
+      end
+
+      patch "/systems/:system_id/lights/:light_id/unlock" do
+        config = dependencies.config_registry.find_by_id(T.must(params[:light_id])) || halt(404)
+        dependencies.unlock_action.call(config)
+
+        redirect system_url(current_system_id, "/lights"), 303
+      end
     end
   end
 end

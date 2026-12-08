@@ -48,6 +48,32 @@ module AdminWorld
     system_for(light_reference).light(light_reference.name)
   end
 
+  def sole_light
+    system = Stoplight.__stoplight__default_system
+    registry = Stoplight::Admin::ConfigRegistry.new(registry: system.__stoplight__registry, system_config: system.config)
+    names = registry.all.map(&:name)
+    raise "expected exactly one light, but found #{names.inspect}" unless names.one?
+
+    LightReference.new(name: names.first, system_name: nil)
+  end
+
+  def state_of(light_reference)
+    light = find_light(light_reference)
+    {color: light.color, state: light.state}
+  end
+
+  def remember_state_of(light_reference)
+    remembered_states[light_reference] = state_of(light_reference)
+  end
+
+  def remembered_state_of(light_reference)
+    remembered_states.fetch(light_reference) { raise "no state was remembered for #{light_reference.name.inspect}" }
+  end
+
+  def remembered_states
+    @remembered_states ||= {}
+  end
+
   def light_path(light_reference, suffix = "")
     system_id = system_for(light_reference).config.id
     light_id = Stoplight::Domain::Id.for(light_reference.name)

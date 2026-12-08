@@ -29,8 +29,13 @@ module Stoplight
           }
         }.freeze
 
+        LOCK_COLORS = {
+          "green" => Stoplight::Color::GREEN,
+          "red" => Stoplight::Color::RED
+        }.freeze
+
         def dependencies
-          Dependencies.new(system: current_system)
+          @dependencies ||= Dependencies.new(system: current_system)
         end
 
         def selected_light(lights)
@@ -64,6 +69,10 @@ module Stoplight
 
         def find_light(lights, light_id)
           lights.find(-> { halt 404 }) { |light| light.id == light_id }
+        end
+
+        def lock_color
+          LOCK_COLORS.fetch(params[:color]) { halt 400 }
         end
 
         def state_template_for(light, part)
