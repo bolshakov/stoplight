@@ -57,6 +57,11 @@ module Stoplight
           end
         end
 
+        def light_position(lights, light_id)
+          index = lights.index { |light| light.id == light_id }
+          index && index + 1
+        end
+
         def find_light(lights, light_id)
           lights.find(-> { halt 404 }) { |light| light.id == light_id }
         end
