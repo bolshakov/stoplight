@@ -4,6 +4,9 @@ module Stoplight
       module Helpers : Sinatra::Base
         STATE_TEMPLATES: Hash[Array[Domain::color | Domain::state], String]
         TRAFFIC_METRICS: Hash[String, ^(LightDetail) -> StatTile]
+        LOCK_COLORS: Hash[String, Domain::color]
+
+        @dependencies: Dependencies?
 
         def dependencies: -> Dependencies
         def selected_light: (Array[LightSummary]) -> LightSummary?
@@ -13,6 +16,7 @@ module Stoplight
         def filter_url_for: (String? chosen_light_id, ColorFilter) -> String
         def light_position: (Array[LightSummary], String light_id) -> Integer?
         def find_light: (Array[LightSummary], String) -> LightSummary
+        def lock_color: -> Domain::color
         def state_template_for: (LightSummary | LightDetail, :status | :card | :tile | :subline part) -> Symbol
         def traffic_metric_for: (LightDetail) -> StatTile
         def last_check_tile_for: (LightDetail) -> StatTile

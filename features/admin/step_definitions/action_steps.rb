@@ -41,7 +41,7 @@ When("I lock {light} to {color}") do |light, color|
 end
 
 When("I unlock {light}") do |light|
-  pending
+  patch light_path(light, "/unlock")
 end
 
 When("I remove {light}") do |light|
@@ -78,11 +78,19 @@ When("I request the unscoped stats JSON") do
 end
 
 When(/^I send a (PATCH|DELETE) request to the (lock|unlock|lock-all|remove) endpoint$/) do |verb, endpoint|
-  pending
+  pending("#{verb} request to the #{endpoint} endpoint") unless %w[lock unlock].include?(endpoint)
+
+  light = sole_light
+  remember_state_of(light)
+
+  case endpoint
+  when "lock" then patch light_path(light, "/lock"), color: Stoplight::Color::GREEN.to_s
+  when "unlock" then patch light_path(light, "/unlock")
+  end
 end
 
 When(/^I send a (GET|HEAD) request to the lights page$/) do |verb|
-  pending
+  public_send(verb.downcase, lights_path(app.settings.systems.first))
 end
 
 When("I configure a system with a non-persistent data store") do

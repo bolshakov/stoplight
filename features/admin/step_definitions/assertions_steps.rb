@@ -9,7 +9,7 @@ Then(/^its color is (?:still )?(red|yellow|green)$/) do |color|
 end
 
 Then("{light} is unchanged") do |light|
-  pending
+  expect(state_of(light)).to eq(remembered_state_of(light))
 end
 
 Then("its stored metrics and state are gone") do
@@ -17,15 +17,15 @@ Then("its stored metrics and state are gone") do
 end
 
 Then("the request succeeds") do
-  pending
+  expect(last_response).to be_ok
 end
 
 Then("the request fails with status {int}") do |status|
-  pending
+  expect(last_response.status).to eq(status)
 end
 
 Then("I am redirected to the lights page") do
-  expect(last_response).to be_redirect
+  expect(last_response.status).to eq(303)
   expect(URI(last_response.location).path).to eq(lights_path(Stoplight.__stoplight__default_system))
 end
 
@@ -51,7 +51,7 @@ Then("I am told to check that the admin uses the same data store as the applicat
 end
 
 Then("I am told the panel is running in read-only mode") do
-  pending
+  expect(last_response.body).to include("running in read-only mode")
 end
 
 Then("I am told to configure a different data store") do

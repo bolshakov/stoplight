@@ -9,21 +9,18 @@ Feature: Admin State Control
 
   Rule: A light can be pinned to a color
 
-    @wip
     Scenario: Locking a light green forces traffic through
       Given light "checkout" enters red state
       When I lock light "checkout" to green
       Then light "checkout" is in "locked_green" state
       And I am redirected to the lights page
 
-    @wip
     Scenario: Locking a light red stops traffic
       Given light "checkout" enters green state
       When I lock light "checkout" to red
       Then light "checkout" is in "locked_red" state
       And I am redirected to the lights page
 
-    @wip
     Scenario: Unlocking returns the light to automatic control
       Given light "checkout" is locked to red
       When I unlock light "checkout"
@@ -31,18 +28,15 @@ Feature: Admin State Control
       And I am redirected to the lights page
 
     # Yellow is a transitional state the breaker owns; it is not something an operator pins.
-    @wip
     Scenario: No other color can be pinned
       When I lock light "checkout" to yellow
       Then the request fails with status 400
       And light "checkout" is in "unlocked" state
 
-    @wip
     Scenario: Locking a light that does not exist
       When I lock light "does-not-exist" to green
       Then the request fails with status 404
 
-    @wip
     Scenario: Unlocking a light that does not exist
       When I unlock light "does-not-exist"
       Then the request fails with status 404

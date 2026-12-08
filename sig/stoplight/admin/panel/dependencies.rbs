@@ -9,6 +9,8 @@ module Stoplight
         def config_registry: -> ConfigRegistry
         def light_list_action: -> Actions::LightList
         def light_detail_action: -> Actions::LightDetail
+        def lock_action: -> Actions::Lock
+        def unlock_action: -> Actions::Unlock
       end
     end
   end

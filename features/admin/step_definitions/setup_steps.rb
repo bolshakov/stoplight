@@ -102,11 +102,13 @@ Given("{int} {color} lights exist") do |count, color|
 end
 
 Given("{light} enters {color} state") do |light, color|
-  pending("entering #{color} state") unless [Stoplight::Color::RED, Stoplight::Color::YELLOW].include?(color)
-
   entity = find_light(light)
-  fail_request(entity) until entity.color == Stoplight::Color::RED
-  wait_until_yellow([entity]) if color == Stoplight::Color::YELLOW
+  if color == Stoplight::Color::GREEN
+    verify_color(entity, color.to_s)
+  else
+    fail_request(entity) until entity.color == Stoplight::Color::RED
+    wait_until_yellow([entity]) if color == Stoplight::Color::YELLOW
+  end
 end
 
 Given("{light} is locked to {color}") do |light, color|

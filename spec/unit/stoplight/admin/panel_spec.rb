@@ -413,6 +413,118 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
     end
   end
 
+  describe "PATCH /systems/:system_id/lights/:light_id/lock" do
+    let!(:light) { system.register("checkout") }
+    let(:light_id) { Stoplight::Domain::Id.for("checkout") }
+
+    it "locks the light green and redirects to the lights page" do
+      patch "/systems/#{system_id}/lights/#{light_id}/lock", color: "green"
+
+      expect(light.state).to eq(Stoplight::State::LOCKED_GREEN)
+      expect(last_response.status).to eq(303)
+      expect(URI(last_response.location).path).to eq("/systems/#{system_id}/lights")
+    end
+
+    it "locks the light red" do
+      patch "/systems/#{system_id}/lights/#{light_id}/lock", color: "red"
+
+      expect(light.state).to eq(Stoplight::State::LOCKED_RED)
+    end
+
+    it "refuses yellow with 400 and leaves the light unlocked" do
+      patch "/systems/#{system_id}/lights/#{light_id}/lock", color: "yellow"
+
+      expect(last_response.status).to eq(400)
+      expect(light.state).to eq(Stoplight::State::UNLOCKED)
+    end
+
+    it "refuses a missing color with 400" do
+      patch "/systems/#{system_id}/lights/#{light_id}/lock"
+
+      expect(last_response.status).to eq(400)
+      expect(light.state).to eq(Stoplight::State::UNLOCKED)
+    end
+
+    it "refuses a color that is not a string with 400" do
+      patch "/systems/#{system_id}/lights/#{light_id}/lock", color: ["red"]
+
+      expect(last_response.status).to eq(400)
+      expect(light.state).to eq(Stoplight::State::UNLOCKED)
+    end
+
+    it "responds with 404 for a light that does not exist" do
+      patch "/systems/#{system_id}/lights/does-not-exist/lock", color: "green"
+
+      expect(last_response.status).to eq(404)
+    end
+
+    it "responds with 404 for a system that is not configured" do
+      patch "/systems/unknown/lights/#{light_id}/lock", color: "green"
+
+      expect(last_response.status).to eq(404)
+    end
+
+    it "responds with 404 for a light that does not exist even when the color is invalid" do
+      patch "/systems/#{system_id}/lights/does-not-exist/lock", color: "yellow"
+
+      expect(last_response.status).to eq(404)
+    end
+
+    it "responds with 404 for a system that is not configured even when the color is invalid" do
+      patch "/systems/unknown/lights/#{light_id}/lock", color: "yellow"
+
+      expect(last_response.status).to eq(404)
+    end
+
+    it "cannot lock a light through another system" do
+      other_system = Stoplight.register_system(SecureRandom.uuid, data_store: data_store)
+      Stoplight::Admin.add_system(other_system)
+
+      patch "/systems/#{other_system.config.id}/lights/#{light_id}/lock", color: "green"
+
+      expect(last_response.status).to eq(404)
+      expect(light.state).to eq(Stoplight::State::UNLOCKED)
+    end
+  end
+
+  describe "PATCH /systems/:system_id/lights/:light_id/unlock" do
+    let!(:light) { system.register("checkout") }
+    let(:light_id) { Stoplight::Domain::Id.for("checkout") }
+
+    it "unlocks the light and redirects to the lights page" do
+      light.lock(Stoplight::Color::RED)
+
+      patch "/systems/#{system_id}/lights/#{light_id}/unlock"
+
+      expect(light.state).to eq(Stoplight::State::UNLOCKED)
+      expect(last_response.status).to eq(303)
+      expect(URI(last_response.location).path).to eq("/systems/#{system_id}/lights")
+    end
+
+    it "responds with 404 for a light that does not exist" do
+      patch "/systems/#{system_id}/lights/does-not-exist/unlock"
+
+      expect(last_response.status).to eq(404)
+    end
+
+    it "cannot unlock a light through another system" do
+      other_system = Stoplight.register_system(SecureRandom.uuid, data_store: data_store)
+      Stoplight::Admin.add_system(other_system)
+      light.lock(Stoplight::Color::RED)
+
+      patch "/systems/#{other_system.config.id}/lights/#{light_id}/unlock"
+
+      expect(last_response.status).to eq(404)
+      expect(light.state).to eq(Stoplight::State::LOCKED_RED)
+    end
+
+    it "responds with 404 for a system that is not configured" do
+      patch "/systems/unknown/lights/#{light_id}/unlock"
+
+      expect(last_response.status).to eq(404)
+    end
+  end
+
   describe "read-only mode" do
     around do |example|
       Stoplight::Admin.configure { |config| config.read_only = true }
@@ -426,6 +538,26 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
 
         expect(last_response.status).to eq(403)
       end
+    end
+
+    it "refuses to lock a light and says the panel is read-only" do
+      light = system.register("checkout")
+
+      patch "/systems/#{system_id}/lights/#{Stoplight::Domain::Id.for("checkout")}/lock", color: "green"
+
+      expect(last_response.status).to eq(403)
+      expect(last_response.body).to include("running in read-only mode")
+      expect(light.state).to eq(Stoplight::State::UNLOCKED)
+    end
+
+    it "refuses to unlock a light" do
+      light = system.register("checkout")
+      light.lock(Stoplight::Color::RED)
+
+      patch "/systems/#{system_id}/lights/#{Stoplight::Domain::Id.for("checkout")}/unlock"
+
+      expect(last_response.status).to eq(403)
+      expect(light.state).to eq(Stoplight::State::LOCKED_RED)
     end
 
     it "still serves reads" do

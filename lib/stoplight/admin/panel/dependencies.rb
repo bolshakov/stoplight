@@ -29,6 +29,14 @@ module Stoplight
             storage: @storage
           )
         end
+
+        def lock_action
+          Actions::Lock.new(storage: @storage)
+        end
+
+        def unlock_action
+          Actions::Unlock.new(storage: @storage)
+        end
       end
     end
   end

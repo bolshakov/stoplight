@@ -40,7 +40,6 @@ Feature: Admin Read-Only Mode
 
     # Gating on the verb rather than on a path list means a write route added later is
     # refused without anyone having to remember this filter exists.
-    @wip
     Scenario Outline: Write requests are refused even when sent directly
       When I send a <verb> request to <path>
       Then the request fails with status 403
@@ -50,11 +49,20 @@ Feature: Admin Read-Only Mode
       Examples:
         | verb   | path                  |
         | PATCH  | the lock endpoint     |
-        | PATCH  | the unlock endpoint   |
+
+      @wip
+      Examples:
+        | verb   | path                  |
         | PATCH  | the lock-all endpoint |
         | DELETE | the remove endpoint   |
 
-    @wip
+    Scenario: An unlock request is refused even when sent directly
+      Given light "checkout" is locked to red
+      When I send a PATCH request to the unlock endpoint
+      Then the request fails with status 403
+      And I am told the panel is running in read-only mode
+      And light "checkout" is unchanged
+
     Scenario Outline: Read requests pass through
       When I send a <verb> request to the lights page
       Then the request succeeds
