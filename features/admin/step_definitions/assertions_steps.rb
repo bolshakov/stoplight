@@ -1,11 +1,12 @@
 # frozen_string_literal: true
 
 Then('{light} is in "{state}" state') do |light, state|
+  mention(light)
   expect(find_light(light).state).to eq(state)
 end
 
 Then(/^its color is (?:still )?(red|yellow|green)$/) do |color|
-  pending
+  expect(find_light(mentioned_light).color).to eq(color)
 end
 
 Then("{light} is unchanged") do |light|

@@ -60,7 +60,6 @@ Feature: Admin Systems
         | yellow | 0 |
         | green  | 1 |
 
-    @wip
     Scenario: The same light name in two systems is two lights
       Given a red light "cache" in system "Core" exists
       And a green light "cache" in system "Analytics" exists

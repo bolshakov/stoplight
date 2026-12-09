@@ -45,7 +45,6 @@ Feature: Admin State Control
 
     # Deliberately asymmetric: one click can rescue every broken dependency, but no click
     # can take the whole application down.
-    @wip
     Scenario: Locking all green rescues every broken light
       Given the following lights exist:
         | Name            | Color  |
@@ -56,19 +55,23 @@ Feature: Admin State Control
       Then light "Payment Gateway" is in "locked_green" state
       And light "Social Media" is in "locked_green" state
 
-    @wip
     Scenario: Lights that are already green are left alone
       Given a green light "Cache Layer" exists
       When I lock all lights to green
       Then light "Cache Layer" is in "unlocked" state
 
-    @wip
+    Scenario: Lights an operator locked are left alone
+      Given a red light "Payment Gateway" exists
+      And light "checkout" is locked to red
+      When I lock all lights to green
+      Then light "Payment Gateway" is in "locked_green" state
+      And light "checkout" is in "locked_red" state
+
     Scenario: There is no bulk lockout
       When I lock all lights to red
       Then the request fails with status 400
       And light "checkout" is unchanged
 
-    @wip
     Scenario: Bulk recovery is scoped to the current system
       Given the following systems are configured:
         | Name      |

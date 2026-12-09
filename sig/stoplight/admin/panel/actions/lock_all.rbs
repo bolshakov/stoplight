@@ -1,0 +1,18 @@
+module Stoplight
+  class Admin
+    class Panel
+      module Actions
+        class LockAll
+          BROKEN_COLORS: Array[Domain::color]
+
+          @config_registry: ConfigRegistry
+          @storage: Wiring::System::Storage
+
+          def initialize: (config_registry: ConfigRegistry, storage: Wiring::System::Storage) -> void
+
+          def call: -> void
+        end
+      end
+    end
+  end
+end
