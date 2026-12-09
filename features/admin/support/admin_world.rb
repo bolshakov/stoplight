@@ -57,6 +57,26 @@ module AdminWorld
     LightReference.new(name: names.first, system_name: nil)
   end
 
+  def lights_in(system)
+    registry = Stoplight::Admin::ConfigRegistry.new(registry: system.__stoplight__registry, system_config: system.config)
+    system_name = configured_systems.key(system)
+
+    registry.all.map { |config| LightReference.new(name: config.name, system_name:) }
+  end
+
+  def lock_all_lights(system, color)
+    lights_in(system).each { |light| remember_state_of(light) }
+    patch lock_all_path(system), color: color.to_s
+  end
+
+  def mention(light_reference)
+    @mentioned_light = light_reference
+  end
+
+  def mentioned_light
+    @mentioned_light || raise("no light has been mentioned yet")
+  end
+
   def state_of(light_reference)
     light = find_light(light_reference)
     {color: light.color, state: light.state}
@@ -87,6 +107,10 @@ module AdminWorld
 
   def lights_path(system)
     "/systems/#{system.config.id}/lights"
+  end
+
+  def lock_all_path(system)
+    "#{lights_path(system)}/lock-all"
   end
 
   def listed_light_names

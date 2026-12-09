@@ -37,6 +37,13 @@ module Stoplight
         def unlock_action
           Actions::Unlock.new(storage: @storage)
         end
+
+        def lock_all_action
+          Actions::LockAll.new(
+            config_registry: config_registry,
+            storage: @storage
+          )
+        end
       end
     end
   end

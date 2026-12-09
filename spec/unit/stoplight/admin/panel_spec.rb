@@ -525,6 +525,129 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
     end
   end
 
+  describe "PATCH /systems/:system_id/lights/lock-all" do
+    def register_red(name, in_system: system)
+      in_system.register(name, threshold: 1).tap do |light|
+        light.run { raise "boom" }
+      rescue
+        nil
+      end
+    end
+
+    before do
+      allow(Stoplight::Infrastructure::Redis::Storage::Scripting)
+        .to receive(:default_scripts_path).and_return(Stoplight::TimeTravel.scripts_path)
+    end
+
+    let!(:red_light) { register_red("payments") }
+
+    it "locks a red light green and redirects to the lights page" do
+      patch "/systems/#{system_id}/lights/lock-all", color: "green"
+
+      expect(red_light.state).to eq(Stoplight::State::LOCKED_GREEN)
+      expect(last_response.status).to eq(303)
+      expect(URI(last_response.location).path).to eq("/systems/#{system_id}/lights")
+    end
+
+    it "locks a yellow light green" do
+      yellow_light = system.register("search", threshold: 1, cool_off_time: 1)
+      begin
+        yellow_light.run { raise "boom" }
+      rescue
+        nil
+      end
+
+      Stoplight::TimeTravel.freeze(Time.now + 2) do
+        expect(yellow_light.color).to eq(Stoplight::Color::YELLOW)
+
+        patch "/systems/#{system_id}/lights/lock-all", color: "green"
+      end
+
+      expect(yellow_light.state).to eq(Stoplight::State::LOCKED_GREEN)
+    end
+
+    it "leaves a green light unlocked" do
+      green_light = system.register("reporting")
+
+      patch "/systems/#{system_id}/lights/lock-all", color: "green"
+
+      expect(green_light.state).to eq(Stoplight::State::UNLOCKED)
+      expect(red_light.state).to eq(Stoplight::State::LOCKED_GREEN)
+    end
+
+    it "leaves a light locked red as it is" do
+      locked_light = system.register("billing")
+      locked_light.lock(Stoplight::Color::RED)
+
+      patch "/systems/#{system_id}/lights/lock-all", color: "green"
+
+      expect(locked_light.state).to eq(Stoplight::State::LOCKED_RED)
+      expect(red_light.state).to eq(Stoplight::State::LOCKED_GREEN)
+    end
+
+    it "leaves a light locked green as it is" do
+      locked_light = system.register("billing")
+      locked_light.lock(Stoplight::Color::GREEN)
+
+      patch "/systems/#{system_id}/lights/lock-all", color: "green"
+
+      expect(locked_light.state).to eq(Stoplight::State::LOCKED_GREEN)
+      expect(red_light.state).to eq(Stoplight::State::LOCKED_GREEN)
+    end
+
+    it "refuses red with 400 and changes nothing" do
+      patch "/systems/#{system_id}/lights/lock-all", color: "red"
+
+      expect(last_response.status).to eq(400)
+      expect(red_light.state).to eq(Stoplight::State::UNLOCKED)
+    end
+
+    it "refuses yellow with 400 and changes nothing" do
+      patch "/systems/#{system_id}/lights/lock-all", color: "yellow"
+
+      expect(last_response.status).to eq(400)
+      expect(red_light.state).to eq(Stoplight::State::UNLOCKED)
+    end
+
+    it "refuses a missing color with 400 and changes nothing" do
+      patch "/systems/#{system_id}/lights/lock-all"
+
+      expect(last_response.status).to eq(400)
+      expect(red_light.state).to eq(Stoplight::State::UNLOCKED)
+    end
+
+    it "refuses a color that is not a string with 400 and changes nothing" do
+      patch "/systems/#{system_id}/lights/lock-all", color: ["green"]
+
+      expect(last_response.status).to eq(400)
+      expect(red_light.state).to eq(Stoplight::State::UNLOCKED)
+    end
+
+    it "responds with 404 for a system that is not configured" do
+      patch "/systems/unknown/lights/lock-all", color: "green"
+
+      expect(last_response.status).to eq(404)
+    end
+
+    it "responds with 404 for a system that is not configured even when the color is invalid" do
+      patch "/systems/unknown/lights/lock-all", color: "red"
+
+      expect(last_response.status).to eq(404)
+    end
+
+    it "leaves a red light in another system unlocked" do
+      other_system = Stoplight.register_system(SecureRandom.uuid, data_store: data_store)
+      Stoplight::Admin.add_system(other_system)
+      other_red_light = register_red("payments", in_system: other_system)
+
+      patch "/systems/#{system_id}/lights/lock-all", color: "green"
+
+      expect(red_light.state).to eq(Stoplight::State::LOCKED_GREEN)
+      expect(other_red_light.state).to eq(Stoplight::State::UNLOCKED)
+      expect(other_red_light.color).to eq(Stoplight::Color::RED)
+    end
+  end
+
   describe "read-only mode" do
     around do |example|
       Stoplight::Admin.configure { |config| config.read_only = true }
@@ -558,6 +681,20 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
 
       expect(last_response.status).to eq(403)
       expect(light.state).to eq(Stoplight::State::LOCKED_RED)
+    end
+
+    it "refuses to lock all lights" do
+      light = system.register("checkout", threshold: 1)
+      begin
+        light.run { raise "boom" }
+      rescue
+        nil
+      end
+
+      patch "/systems/#{system_id}/lights/lock-all", color: "green"
+
+      expect(last_response.status).to eq(403)
+      expect(light.state).to eq(Stoplight::State::UNLOCKED)
     end
 
     it "still serves reads" do

@@ -49,11 +49,11 @@ When("I remove {light}") do |light|
 end
 
 When("I lock all lights to {color}") do |color|
-  pending
+  lock_all_lights(app.settings.systems.first, color)
 end
 
 When("I lock all lights in system {string} to {color}") do |system_name, color|
-  pending
+  lock_all_lights(system_named(system_name), color)
 end
 
 When("{int} request(s) is/are made to {light}") do |count, light|
@@ -78,7 +78,7 @@ When("I request the unscoped stats JSON") do
 end
 
 When(/^I send a (PATCH|DELETE) request to the (lock|unlock|lock-all|remove) endpoint$/) do |verb, endpoint|
-  pending("#{verb} request to the #{endpoint} endpoint") unless %w[lock unlock].include?(endpoint)
+  pending("#{verb} request to the #{endpoint} endpoint") if endpoint == "remove"
 
   light = sole_light
   remember_state_of(light)
@@ -86,6 +86,7 @@ When(/^I send a (PATCH|DELETE) request to the (lock|unlock|lock-all|remove) endp
   case endpoint
   when "lock" then patch light_path(light, "/lock"), color: Stoplight::Color::GREEN.to_s
   when "unlock" then patch light_path(light, "/unlock")
+  when "lock-all" then patch lock_all_path(system_for(light)), color: Stoplight::Color::GREEN.to_s
   end
 end
 

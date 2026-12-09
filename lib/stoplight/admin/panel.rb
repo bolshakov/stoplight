@@ -48,6 +48,14 @@ module Stoplight
         erb :lights, layout: !turbo_frame_request?, locals: {lights:, listed_lights:, filter:, selected_light: detail, chosen_light_id: nil}
       end
 
+      patch "/systems/:system_id/lights/lock-all" do
+        lock_all = dependencies.lock_all_action
+        halt 400 unless params[:color] == Stoplight::Color::GREEN.to_s
+        lock_all.call
+
+        redirect system_url(current_system_id, "/lights"), 303
+      end
+
       get "/systems/:system_id/lights/:light_id" do
         lights = dependencies.light_list_action.call
         filter = color_filter
