@@ -45,7 +45,7 @@ When("I unlock {light}") do |light|
 end
 
 When("I remove {light}") do |light|
-  pending
+  remove_light(light)
 end
 
 When("I lock all lights to {color}") do |color|
@@ -78,8 +78,6 @@ When("I request the unscoped stats JSON") do
 end
 
 When(/^I send a (PATCH|DELETE) request to the (lock|unlock|lock-all|remove) endpoint$/) do |verb, endpoint|
-  pending("#{verb} request to the #{endpoint} endpoint") if endpoint == "remove"
-
   light = sole_light
   remember_state_of(light)
 
@@ -87,6 +85,7 @@ When(/^I send a (PATCH|DELETE) request to the (lock|unlock|lock-all|remove) endp
   when "lock" then patch light_path(light, "/lock"), color: Stoplight::Color::GREEN.to_s
   when "unlock" then patch light_path(light, "/unlock")
   when "lock-all" then patch lock_all_path(system_for(light)), color: Stoplight::Color::GREEN.to_s
+  when "remove" then delete light_path(light)
   end
 end
 

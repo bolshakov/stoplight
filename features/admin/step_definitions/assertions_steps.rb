@@ -14,7 +14,12 @@ Then("{light} is unchanged") do |light|
 end
 
 Then("its stored metrics and state are gone") do
-  pending
+  light = mentioned_light
+  config = removed_config_of(light)
+  storage = system_for(light).__stoplight__storage
+
+  expect(storage.state_snapshot(config).color).to eq(Stoplight::Color::GREEN)
+  expect(storage.metrics_snapshot(config)).to have_attributes(consecutive_errors: 0, last_error: nil)
 end
 
 Then("the request succeeds") do

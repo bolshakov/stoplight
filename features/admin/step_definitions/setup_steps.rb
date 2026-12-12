@@ -177,5 +177,6 @@ Given("{light} has never been called") do |light|
 end
 
 Given("{light} has been removed") do |light|
-  pending
+  remove_light(light)
+  expect(last_response.status).to eq(303)
 end

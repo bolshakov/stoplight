@@ -50,10 +50,6 @@ Feature: Admin Read-Only Mode
         | verb   | path                  |
         | PATCH  | the lock endpoint     |
         | PATCH  | the lock-all endpoint |
-
-      @wip
-      Examples:
-        | verb   | path                  |
         | DELETE | the remove endpoint   |
 
     Scenario: An unlock request is refused even when sent directly

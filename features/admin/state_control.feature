@@ -86,7 +86,6 @@ Feature: Admin State Control
 
   Rule: A light can be forgotten
 
-    @wip
     Scenario: Removing a light discards its data and its registration
       Given light "checkout" enters red state
       When I remove light "checkout"
@@ -101,7 +100,6 @@ Feature: Admin State Control
       Then the "Remove" control asks for confirmation
       And the "Lock Red" control does not ask for confirmation
 
-    @wip
     Scenario: Removing a light that does not exist
       When I remove light "does-not-exist"
       Then the request fails with status 404

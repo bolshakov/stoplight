@@ -38,6 +38,13 @@ module Stoplight
           Actions::Unlock.new(storage: @storage)
         end
 
+        def remove_action
+          Actions::Remove.new(
+            storage: @storage,
+            registry: @system.__stoplight__registry
+          )
+        end
+
         def lock_all_action
           Actions::LockAll.new(
             config_registry: config_registry,
