@@ -648,6 +648,100 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
     end
   end
 
+  describe "DELETE /systems/:system_id/lights/:light_id" do
+    let!(:light) do
+      system.register("checkout", threshold: 1).tap do |light|
+        light.run { raise "boom" }
+      rescue
+        nil
+      end
+    end
+    let(:light_id) { Stoplight::Domain::Id.for("checkout") }
+
+    it "redirects to the lights page" do
+      delete "/systems/#{system_id}/lights/#{light_id}"
+
+      expect(last_response.status).to eq(303)
+      expect(URI(last_response.location).path).to eq("/systems/#{system_id}/lights")
+    end
+
+    it "leaves other lights alone" do
+      other_light = system.register("payments", threshold: 1)
+      begin
+        other_light.run { raise "boom" }
+      rescue
+        nil
+      end
+
+      delete "/systems/#{system_id}/lights/#{light_id}"
+
+      expect(last_response.status).to eq(303)
+      expect(system.__stoplight__registry.config_for(light_id)).to be_nil
+
+      other_config = Stoplight::Admin::ConfigRegistry.new(registry: system.__stoplight__registry, system_config: system.config).find_by_id(Stoplight::Domain::Id.for("payments"))
+      expect(other_config).not_to be_nil
+      expect(other_light.color).to eq(Stoplight::Color::RED)
+      expect(system.__stoplight__storage.metrics_snapshot(other_config)).to have_attributes(consecutive_errors: 1)
+    end
+
+    it "unregisters the light" do
+      delete "/systems/#{system_id}/lights/#{light_id}"
+
+      expect(system.__stoplight__registry.config_for(light_id)).to be_nil
+    end
+
+    it "discards the light's stored state and metrics" do
+      stored_config = Stoplight::Admin::ConfigRegistry.new(registry: system.__stoplight__registry, system_config: system.config).find_by_id(light_id)
+
+      delete "/systems/#{system_id}/lights/#{light_id}"
+
+      storage = system.__stoplight__storage
+      expect(storage.state_snapshot(stored_config).color).to eq(Stoplight::Color::GREEN)
+      expect(storage.metrics_snapshot(stored_config)).to have_attributes(consecutive_errors: 0, last_error: nil)
+    end
+
+    it "releases the lock of a locked light" do
+      light.lock(Stoplight::Color::RED)
+      stored_config = Stoplight::Admin::ConfigRegistry.new(registry: system.__stoplight__registry, system_config: system.config).find_by_id(light_id)
+
+      delete "/systems/#{system_id}/lights/#{light_id}"
+
+      expect(system.__stoplight__storage.state_snapshot(stored_config).locked_state).to eq(Stoplight::State::UNLOCKED)
+    end
+
+    it "forgets a light that was registered but never run" do
+      system.register("reporting")
+
+      delete "/systems/#{system_id}/lights/#{Stoplight::Domain::Id.for("reporting")}"
+
+      expect(last_response.status).to eq(303)
+      expect(system.__stoplight__registry.config_for(Stoplight::Domain::Id.for("reporting"))).to be_nil
+    end
+
+    it "responds with 404 for a light that does not exist" do
+      delete "/systems/#{system_id}/lights/does-not-exist"
+
+      expect(last_response.status).to eq(404)
+    end
+
+    it "responds with 404 for a system that is not configured" do
+      delete "/systems/unknown/lights/#{light_id}"
+
+      expect(last_response.status).to eq(404)
+    end
+
+    it "cannot remove a light through another system" do
+      other_system = Stoplight.register_system(SecureRandom.uuid, data_store: data_store)
+      Stoplight::Admin.add_system(other_system)
+
+      delete "/systems/#{other_system.config.id}/lights/#{light_id}"
+
+      expect(last_response.status).to eq(404)
+      expect(system.__stoplight__registry.config_for(light_id)).not_to be_nil
+      expect(light.color).to eq(Stoplight::Color::RED)
+    end
+  end
+
   describe "read-only mode" do
     around do |example|
       Stoplight::Admin.configure { |config| config.read_only = true }
@@ -695,6 +789,21 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
 
       expect(last_response.status).to eq(403)
       expect(light.state).to eq(Stoplight::State::UNLOCKED)
+    end
+
+    it "refuses to remove a light" do
+      light = system.register("checkout", threshold: 1)
+      begin
+        light.run { raise "boom" }
+      rescue
+        nil
+      end
+
+      delete "/systems/#{system_id}/lights/#{Stoplight::Domain::Id.for("checkout")}"
+
+      expect(last_response.status).to eq(403)
+      expect(system.__stoplight__registry.config_for(Stoplight::Domain::Id.for("checkout"))).not_to be_nil
+      expect(light.color).to eq(Stoplight::Color::RED)
     end
 
     it "still serves reads" do

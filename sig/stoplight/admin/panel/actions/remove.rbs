@@ -1,0 +1,16 @@
+module Stoplight
+  class Admin
+    class Panel
+      module Actions
+        class Remove
+          @storage: Wiring::System::Storage
+          @registry: Domain::_Registry
+
+          def initialize: (storage: Wiring::System::Storage, registry: Domain::_Registry) -> void
+
+          def call: (Domain::Config) -> void
+        end
+      end
+    end
+  end
+end

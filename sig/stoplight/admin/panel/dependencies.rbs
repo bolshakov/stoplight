@@ -11,6 +11,7 @@ module Stoplight
         def light_detail_action: -> Actions::LightDetail
         def lock_action: -> Actions::Lock
         def unlock_action: -> Actions::Unlock
+        def remove_action: -> Actions::Remove
         def lock_all_action: -> Actions::LockAll
       end
     end

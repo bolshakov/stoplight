@@ -48,25 +48,41 @@ module AdminWorld
     system_for(light_reference).light(light_reference.name)
   end
 
+  def config_registry_for(system)
+    Stoplight::Admin::ConfigRegistry.new(registry: system.__stoplight__registry, system_config: system.config)
+  end
+
   def sole_light
-    system = Stoplight.__stoplight__default_system
-    registry = Stoplight::Admin::ConfigRegistry.new(registry: system.__stoplight__registry, system_config: system.config)
-    names = registry.all.map(&:name)
+    names = config_registry_for(Stoplight.__stoplight__default_system).all.map(&:name)
     raise "expected exactly one light, but found #{names.inspect}" unless names.one?
 
     LightReference.new(name: names.first, system_name: nil)
   end
 
   def lights_in(system)
-    registry = Stoplight::Admin::ConfigRegistry.new(registry: system.__stoplight__registry, system_config: system.config)
     system_name = configured_systems.key(system)
 
-    registry.all.map { |config| LightReference.new(name: config.name, system_name:) }
+    config_registry_for(system).all.map { |config| LightReference.new(name: config.name, system_name:) }
   end
 
   def lock_all_lights(system, color)
     lights_in(system).each { |light| remember_state_of(light) }
     patch lock_all_path(system), color: color.to_s
+  end
+
+  def remove_light(light_reference)
+    mention(light_reference)
+    removed_configs[light_reference] = config_registry_for(system_for(light_reference)).find_by_id(Stoplight::Domain::Id.for(light_reference.name))
+
+    delete light_path(light_reference)
+  end
+
+  def removed_config_of(light_reference)
+    removed_configs[light_reference] || raise("#{light_reference.name.inspect} was not registered when it was removed")
+  end
+
+  def removed_configs
+    @removed_configs ||= {}
   end
 
   def mention(light_reference)
@@ -145,10 +161,7 @@ module AdminWorld
   end
 
   def config_for(light_reference)
-    system = system_for(light_reference)
-    registry = Stoplight::Admin::ConfigRegistry.new(registry: system.__stoplight__registry, system_config: system.config)
-
-    registry.find_by_id(Stoplight::Domain::Id.for(light_reference.name)) ||
+    config_registry_for(system_for(light_reference)).find_by_id(Stoplight::Domain::Id.for(light_reference.name)) ||
       raise("no config registered for #{light_reference.name.inspect}")
   end
 
