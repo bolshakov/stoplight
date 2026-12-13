@@ -176,21 +176,31 @@ Then("the card for {light} shows the lock as {string}") do |light, lock|
 end
 
 Then("the {string} control is disabled") do |control|
-  pending
+  @checked_control = action_control(control)
+  expect(checked_control["disabled"]).not_to be_nil
 end
 
 Then("it is marked as disabled to assistive technology") do
-  pending
+  expect(checked_control["aria-disabled"]).to eq("true")
 end
 
 Then("it is titled {string}") do |title|
-  pending
+  expect(checked_control["title"]).to eq(title)
 end
 
 Then("the {string} control asks for confirmation") do |control|
-  pending
+  expect(action_control(control)["data-action"]).to eq("light-actions#confirmRemoval")
+
+  dialog = opened_actions.at_css('[data-light-actions-target="removal"]')
+  expect(dialog).not_to be_nil, "expected a removal dialog next to the #{control} control"
+  expect(dialog.text).to include(opened_light.name)
+  form = dialog.at_css('[data-role="removal-form"]')
+  expect(form).not_to be_nil, "expected a removal form in the dialog"
+  expect(form["method"]).to eq("delete")
+  expect(form["action"]).to eq(light_path(opened_light))
 end
 
 Then("the {string} control does not ask for confirmation") do |control|
-  pending
+  expect(action_control(control)["data-action"]).to be_nil
+  expect(action_control(control)["type"]).to eq("submit")
 end

@@ -70,14 +70,14 @@ module Stoplight
         config = dependencies.config_registry.find_by_id(T.must(params[:light_id])) || halt(404)
         dependencies.lock_action.call(config, lock_color)
 
-        redirect system_url(current_system_id, "/lights"), 303
+        redirect light_url_for(config.id, ColorFilter::NONE), 303
       end
 
       patch "/systems/:system_id/lights/:light_id/unlock" do
         config = dependencies.config_registry.find_by_id(T.must(params[:light_id])) || halt(404)
         dependencies.unlock_action.call(config)
 
-        redirect system_url(current_system_id, "/lights"), 303
+        redirect light_url_for(config.id, ColorFilter::NONE), 303
       end
 
       delete "/systems/:system_id/lights/:light_id" do

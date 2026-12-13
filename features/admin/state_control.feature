@@ -13,19 +13,19 @@ Feature: Admin State Control
       Given light "checkout" enters red state
       When I lock light "checkout" to green
       Then light "checkout" is in "locked_green" state
-      And I am redirected to the lights page
+      And I am redirected to light "checkout"
 
     Scenario: Locking a light red stops traffic
       Given light "checkout" enters green state
       When I lock light "checkout" to red
       Then light "checkout" is in "locked_red" state
-      And I am redirected to the lights page
+      And I am redirected to light "checkout"
 
     Scenario: Unlocking returns the light to automatic control
       Given light "checkout" is locked to red
       When I unlock light "checkout"
       Then light "checkout" is in "unlocked" state
-      And I am redirected to the lights page
+      And I am redirected to light "checkout"
 
     # Yellow is a transitional state the breaker owns; it is not something an operator pins.
     Scenario: No other color can be pinned
@@ -94,7 +94,6 @@ Feature: Admin State Control
       And its stored metrics and state are gone
 
     # The only destructive action, and the only one that asks first.
-    @wip
     Scenario: Removal asks for confirmation
       When I open the actions for light "checkout"
       Then the "Remove" control asks for confirmation

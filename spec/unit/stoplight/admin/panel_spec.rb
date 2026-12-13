@@ -354,6 +354,216 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
     end
   end
 
+  describe "the actions menu" do
+    let(:light_id) { Stoplight::Domain::Id.for("checkout") }
+
+    def actions
+      document.at_css('[data-role="light-detail"] [data-role="actions"]')
+    end
+
+    def control_labels
+      actions.css("[data-control]").map { |control| control["data-control"] }
+    end
+
+    def control_form(label)
+      actions.at_css(%([data-control="#{label}"])).ancestors("form").first
+    end
+
+    def control(label)
+      actions.at_css(%([data-control="#{label}"]))
+    end
+
+    def submit(button)
+      form = button.ancestors("form").first
+      fields = form.css("input[name]").to_h { |input| [input["name"], input["value"]] }
+      method = button["formmethod"] || form["method"]
+      return if method == "dialog"
+
+      public_send(method, form["action"], fields)
+    end
+
+    it "offers both locks and removal for an unlocked light" do
+      system.register("checkout")
+
+      get "/systems/#{system_id}/lights/#{light_id}"
+
+      expect(control_labels).to eq(["Lock Green", "Lock Red", "Remove"])
+    end
+
+    it "shows a decorative icon in every control" do
+      system.register("checkout").lock(Stoplight::Color::RED)
+
+      get "/systems/#{system_id}/lights/#{light_id}"
+
+      icons = actions.css("[data-control]").map { |control| control.at_css("svg") }
+      expect(icons.size).to eq(3)
+      expect(icons.map { |icon| icon&.[]("aria-hidden") }).to all(eq("true"))
+    end
+
+    it "shows a decorative icon in Lock Red, which a light locked red hides" do
+      system.register("checkout")
+
+      get "/systems/#{system_id}/lights/#{light_id}"
+
+      expect(actions.at_css('[data-control="Lock Red"] svg')&.[]("aria-hidden")).to eq("true")
+    end
+
+    it "offers locking red, unlocking and removal for a light locked green" do
+      system.register("checkout").lock(Stoplight::Color::GREEN)
+
+      get "/systems/#{system_id}/lights/#{light_id}"
+
+      expect(control_labels).to eq(["Lock Red", "Unlock", "Remove"])
+    end
+
+    it "offers locking green, unlocking and removal for a light locked red" do
+      system.register("checkout").lock(Stoplight::Color::RED)
+
+      get "/systems/#{system_id}/lights/#{light_id}"
+
+      expect(control_labels).to eq(["Lock Green", "Unlock", "Remove"])
+    end
+
+    it "locks the light green when Lock Green is clicked" do
+      light = system.register("checkout")
+      get "/systems/#{system_id}/lights/#{light_id}"
+
+      submit(control("Lock Green"))
+
+      expect(light.state).to eq(Stoplight::State::LOCKED_GREEN)
+    end
+
+    it "locks the light red when Lock Red is clicked" do
+      light = system.register("checkout")
+      get "/systems/#{system_id}/lights/#{light_id}"
+
+      submit(control("Lock Red"))
+
+      expect(light.state).to eq(Stoplight::State::LOCKED_RED)
+    end
+
+    it "unlocks the light when Unlock is clicked" do
+      light = system.register("checkout")
+      light.lock(Stoplight::Color::RED)
+      get "/systems/#{system_id}/lights/#{light_id}"
+
+      submit(control("Unlock"))
+
+      expect(light.state).to eq(Stoplight::State::UNLOCKED)
+    end
+
+    it "navigates the whole page from every form of an unlocked light" do
+      system.register("checkout")
+
+      get "/systems/#{system_id}/lights/#{light_id}"
+
+      forms = actions.css("form")
+      expect(forms.size).to eq(3)
+      expect(forms.map { |form| form["data-turbo-frame"] }).to all(eq("_top"))
+    end
+
+    it "navigates the whole page from every form of a locked light" do
+      system.register("checkout").lock(Stoplight::Color::RED)
+
+      get "/systems/#{system_id}/lights/#{light_id}"
+
+      forms = actions.css("form")
+      expect(forms.size).to eq(3)
+      expect(forms.map { |form| form["data-turbo-frame"] }).to all(eq("_top"))
+    end
+
+    it "keeps the mount prefix in its form actions" do
+      system.register("checkout")
+
+      get "/systems/#{system_id}/lights/#{light_id}", {}, "SCRIPT_NAME" => "/stoplights"
+
+      expect(control_form("Lock Green")["action"]).to eq("/stoplights/systems/#{system_id}/lights/#{light_id}/lock")
+    end
+
+    it "leaves every control enabled when changes are allowed" do
+      system.register("checkout")
+
+      get "/systems/#{system_id}/lights/#{light_id}"
+
+      controls = actions.css("[data-control]") + actions.css('[data-role="confirm-removal"]')
+      expect(controls.size).to eq(4)
+      expect(controls.map { |control| control.to_h.slice("disabled", "aria-disabled", "title") }).to all(be_empty)
+    end
+
+    describe "removal" do
+      def removal_dialog
+        actions.at_css('[data-light-actions-target="removal"]')
+      end
+
+      it "opens the confirmation dialog instead of submitting" do
+        system.register("checkout")
+
+        get "/systems/#{system_id}/lights/#{light_id}"
+
+        remove = actions.at_css('[data-control="Remove"]')
+        expect(remove["type"]).to eq("button")
+        expect(remove["data-action"]).to eq("light-actions#confirmRemoval")
+        expect(removal_dialog.name).to eq("dialog")
+      end
+
+      it "wires the dialog's close event to focusing the menu toggle" do
+        system.register("checkout")
+
+        get "/systems/#{system_id}/lights/#{light_id}"
+
+        expect(removal_dialog["data-action"]).to eq("close->light-actions#focusMenuToggle")
+        expect(actions.at_css('[data-light-actions-target="menuToggle"]').name).to eq("summary")
+      end
+
+      it "removes the light when the removal is confirmed" do
+        system.register("checkout")
+        get "/systems/#{system_id}/lights/#{light_id}"
+
+        submit(removal_dialog.at_css('[data-role="confirm-removal"]'))
+
+        expect(system.__stoplight__registry.config_for(light_id)).to be_nil
+      end
+
+      it "keeps the light when the removal is cancelled" do
+        system.register("checkout")
+        get "/systems/#{system_id}/lights/#{light_id}"
+
+        submit(removal_dialog.at_css('[data-role="removal-form"] button[formmethod="dialog"]'))
+
+        expect(system.__stoplight__registry.config_for(light_id)).not_to be_nil
+      end
+
+      it "closes the dialog from every other button instead of sending the DELETE" do
+        system.register("checkout")
+
+        get "/systems/#{system_id}/lights/#{light_id}"
+
+        other_buttons = removal_dialog.css('[data-role="removal-form"] button:not([data-role="confirm-removal"])')
+        expect(other_buttons).not_to be_empty
+        expect(other_buttons.map { |button| button["formmethod"] }).to all(eq("dialog"))
+      end
+
+      it "names the light it will remove, escaped" do
+        system.register("<b>checkout</b>")
+
+        get "/systems/#{system_id}/lights/#{Stoplight::Domain::Id.for("<b>checkout</b>")}"
+
+        expect(removal_dialog.text).to include("<b>checkout</b>")
+        expect(last_response.body).not_to include("<b>checkout</b>")
+      end
+
+      it "lets a lock submit without confirmation" do
+        system.register("checkout")
+
+        get "/systems/#{system_id}/lights/#{light_id}"
+
+        lock_red = actions.at_css('[data-control="Lock Red"]')
+        expect(lock_red["type"]).to eq("submit")
+        expect(lock_red["data-action"]).to be_nil
+      end
+    end
+  end
+
   describe "filtering by color on a system with no lights" do
     it "explains that no lights exist rather than that none match" do
       get "/systems/#{system_id}/lights", color: "red"
@@ -417,12 +627,20 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
     let!(:light) { system.register("checkout") }
     let(:light_id) { Stoplight::Domain::Id.for("checkout") }
 
-    it "locks the light green and redirects to the lights page" do
+    it "locks the light green and redirects back to the light, so it stays selected" do
       patch "/systems/#{system_id}/lights/#{light_id}/lock", color: "green"
 
       expect(light.state).to eq(Stoplight::State::LOCKED_GREEN)
       expect(last_response.status).to eq(303)
-      expect(URI(last_response.location).path).to eq("/systems/#{system_id}/lights")
+      expect(URI(last_response.location).path).to eq("/systems/#{system_id}/lights/#{light_id}")
+    end
+
+    it "keeps the mount prefix and carries no query when redirecting back to the light" do
+      patch "/systems/#{system_id}/lights/#{light_id}/lock", {color: "green"}, "SCRIPT_NAME" => "/stoplights"
+
+      location = URI(last_response.location)
+      expect(location.path).to eq("/stoplights/systems/#{system_id}/lights/#{light_id}")
+      expect(location.query).to be_nil
     end
 
     it "locks the light red" do
@@ -491,14 +709,24 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
     let!(:light) { system.register("checkout") }
     let(:light_id) { Stoplight::Domain::Id.for("checkout") }
 
-    it "unlocks the light and redirects to the lights page" do
+    it "unlocks the light and redirects back to the light, so it stays selected" do
       light.lock(Stoplight::Color::RED)
 
       patch "/systems/#{system_id}/lights/#{light_id}/unlock"
 
       expect(light.state).to eq(Stoplight::State::UNLOCKED)
       expect(last_response.status).to eq(303)
-      expect(URI(last_response.location).path).to eq("/systems/#{system_id}/lights")
+      expect(URI(last_response.location).path).to eq("/systems/#{system_id}/lights/#{light_id}")
+    end
+
+    it "keeps the mount prefix and carries no query when redirecting back to the light" do
+      light.lock(Stoplight::Color::RED)
+
+      patch "/systems/#{system_id}/lights/#{light_id}/unlock", {}, "SCRIPT_NAME" => "/stoplights"
+
+      location = URI(last_response.location)
+      expect(location.path).to eq("/stoplights/systems/#{system_id}/lights/#{light_id}")
+      expect(location.query).to be_nil
     end
 
     it "responds with 404 for a light that does not exist" do
@@ -816,6 +1044,38 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
       get "/systems/#{system_id}/lights"
 
       expect(document.at_css('header [data-role="read-only-badge"]')&.text&.strip).to eq("Read-only")
+    end
+
+    it "renders the same action controls in place, disabled and explained" do
+      system.register("checkout").lock(Stoplight::Color::RED)
+
+      get "/systems/#{system_id}/lights/#{Stoplight::Domain::Id.for("checkout")}"
+
+      controls = document.css('[data-role="actions"] [data-control]')
+      expect(controls.map { |control| control["data-control"] }).to eq(["Lock Green", "Unlock", "Remove"])
+      controls.each do |control|
+        expect(control["disabled"]).not_to be_nil, "#{control["data-control"]} is not disabled"
+        expect(control["aria-disabled"]).to eq("true")
+        expect(control["title"]).to eq("Disabled in read-only mode")
+      end
+    end
+
+    it "disables the removal dialog's confirm button too" do
+      system.register("checkout")
+
+      get "/systems/#{system_id}/lights/#{Stoplight::Domain::Id.for("checkout")}"
+
+      expect(document.at_css('[data-role="confirm-removal"]')["disabled"]).not_to be_nil
+    end
+
+    it "still lets the removal dialog be dismissed" do
+      system.register("checkout")
+
+      get "/systems/#{system_id}/lights/#{Stoplight::Domain::Id.for("checkout")}"
+
+      dismiss_buttons = document.css('[data-role="removal-form"] button[formmethod="dialog"]')
+      expect(dismiss_buttons).not_to be_empty
+      expect(dismiss_buttons.map { |button| button["disabled"] }).to all(be_nil)
     end
 
     it "still answers HEAD requests" do
