@@ -28,6 +28,7 @@ module Stoplight
         def delete(config)
           state_store(config).clear
           metrics_store(config).clear
+          recovery_metrics_store(config).clear
         end
 
         def lock(config, color)

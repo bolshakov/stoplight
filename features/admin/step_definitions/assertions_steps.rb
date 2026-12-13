@@ -20,6 +20,7 @@ Then("its stored metrics and state are gone") do
 
   expect(storage.state_snapshot(config).color).to eq(Stoplight::Color::GREEN)
   expect(storage.metrics_snapshot(config)).to have_attributes(consecutive_errors: 0, last_error: nil)
+  expect(storage.recovery_metrics_snapshot(config)).to have_attributes(consecutive_errors: 0, consecutive_successes: 0, last_error: nil)
 end
 
 Then("the request succeeds") do
