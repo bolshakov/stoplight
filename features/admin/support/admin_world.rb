@@ -145,6 +145,30 @@ module AdminWorld
     document.at_css(%([data-role="color-count"][data-color="#{color}"]))
   end
 
+  def open_actions(light_reference)
+    @opened_light = light_reference
+    @opened_actions = light_detail(light_reference)&.at_css('[data-role="actions"]')
+    expect(@opened_actions).not_to be_nil, "expected an actions menu for #{light_reference.name.inspect}"
+  end
+
+  def opened_light
+    @opened_light || raise("no actions have been opened yet")
+  end
+
+  def opened_actions
+    @opened_actions || raise("no actions have been opened yet")
+  end
+
+  def checked_control
+    @checked_control || raise("no control has been checked yet")
+  end
+
+  def action_control(label)
+    control = opened_actions.at_css(%([data-control="#{label}"]))
+    expect(control).not_to be_nil, "expected a #{label.inspect} control in the actions"
+    control
+  end
+
   def follow(link, description)
     expect(link).not_to be_nil, "expected a #{description} on the page"
     get link["href"]

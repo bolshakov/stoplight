@@ -30,9 +30,9 @@ Then("the request fails with status {int}") do |status|
   expect(last_response.status).to eq(status)
 end
 
-Then("I am redirected to the lights page") do
+Then("I am redirected to {light}") do |light|
   expect(last_response.status).to eq(303)
-  expect(URI(last_response.location).path).to eq(lights_path(Stoplight.__stoplight__default_system))
+  expect(URI(last_response.location).path).to eq(light_path(light))
 end
 
 Then("I am redirected to the lights page for system {string}") do |system_name|

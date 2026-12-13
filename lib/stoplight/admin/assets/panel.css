@@ -32,8 +32,79 @@
 }
 
 .light-detail-grid {
-  grid-template-columns: 40px 1fr;
+  grid-template-columns: 40px 1fr auto;
   column-gap: 12px;
+}
+
+.light-detail-actions {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+
+.light-actions-toggle {
+  list-style: none;
+  cursor: pointer;
+}
+
+.light-actions-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.light-actions-menu {
+  min-width: 160px;
+}
+
+.light-actions-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 14px;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.light-actions-item:hover:not(:disabled) {
+  background-color: var(--color-gray-100);
+}
+
+.light-actions-item:disabled {
+  color: var(--color-gray-400);
+  cursor: not-allowed;
+}
+
+.light-actions-item-danger:hover:not(:disabled) {
+  background-color: var(--color-red-50);
+}
+
+.light-actions-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.light-actions-icon-green {
+  color: var(--color-green-600);
+}
+
+.light-actions-icon-red {
+  color: var(--color-red-600);
+}
+
+.light-actions-item:disabled .light-actions-icon {
+  color: var(--color-gray-400);
+}
+
+/* The preflight reset zeroes every margin, which would pin the modal to the top-left corner. */
+.light-removal-dialog {
+  margin: auto;
+  width: min(420px, calc(100vw - 32px));
+}
+
+.light-removal-dialog::backdrop {
+  background-color: rgb(17 24 39 / 0.5);
 }
 
 .light-detail-avatar {

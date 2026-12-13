@@ -29,7 +29,6 @@ Feature: Admin Read-Only Mode
   Rule: Controls lose their action, not their place
 
     # The layout should not shift between modes - a viewer sees the same page, inert.
-    @wip
     Scenario: Controls render as disabled
       When I open the actions for light "checkout"
       Then the "Lock Green" control is disabled

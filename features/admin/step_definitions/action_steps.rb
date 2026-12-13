@@ -33,7 +33,8 @@ When("I go back to the lights") do
 end
 
 When("I open the actions for {light}") do |light|
-  pending
+  get light_path(light)
+  open_actions(light)
 end
 
 When("I lock {light} to {color}") do |light, color|
