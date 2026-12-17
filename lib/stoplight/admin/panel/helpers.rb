@@ -95,6 +95,19 @@ module Stoplight
           end
         end
 
+        def removal_refusal_for(light, blocker)
+          case blocker
+          when :locked
+            "Locked lights can't be removed. Unlock it first."
+          when :cooling_off
+            "Red for another #{format_duration(T.must(light.recovery_in_seconds))}. Remove only lights your code no longer uses."
+          when :ran_recently
+            "Ran #{format_duration(T.must(light.last_check_in_seconds))} ago. Remove only lights your code no longer uses."
+          else
+            raise T.absurd(blocker)
+          end
+        end
+
         def recovery_tile_for(light)
           if (countdown = recovery_countdown_for(light))
             StatTile.new(label: "Recovery in", value: format_countdown(countdown.seconds), note: "then one probe is allowed",

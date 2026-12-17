@@ -9,7 +9,19 @@ module Stoplight
       )
 
       class LightDetail
+        RECENT_RUN_WINDOW_SECONDS = 86_400
+
         def locked? = lock_state != Stoplight::State::UNLOCKED
+
+        def removal_blocker
+          if locked?
+            :locked
+          elsif cooling_off?
+            :cooling_off
+          elsif ran_recently?
+            :ran_recently
+          end
+        end
 
         def recovery_in_seconds
           return nil unless recovery_scheduled_after
@@ -28,6 +40,17 @@ module Stoplight
           return nil unless last_check_at
 
           [0, (Time.now.utc - last_check_at).to_i].max
+        end
+
+        private
+
+        def cooling_off?
+          color == Stoplight::Color::RED && !!recovery_in_seconds&.positive?
+        end
+
+        def ran_recently?
+          seconds = last_check_in_seconds
+          !seconds.nil? && seconds < RECENT_RUN_WINDOW_SECONDS
         end
       end
     end

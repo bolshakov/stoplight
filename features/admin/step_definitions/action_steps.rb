@@ -101,3 +101,9 @@ end
 When("the standalone panel boots") do
   pending
 end
+
+When("the application restarts and registers {light} again") do |light|
+  Stoplight.__stoplight__reset!
+  step "an admin panel backed by a persistent data store"
+  system_for(light).register(light.name)
+end

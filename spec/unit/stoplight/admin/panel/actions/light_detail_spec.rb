@@ -51,6 +51,12 @@ RSpec.describe Stoplight::Admin::Panel::Actions::LightDetail do
       it "reads the last error from the main metrics store" do
         expect(call).to have_attributes(last_error: metrics_last_error)
       end
+
+      it "builds the detail from a config it is given, even one the registry does not know" do
+        allow(config_registry).to receive(:find_by_id).and_return(nil)
+
+        expect(action.detail_for(config)).to have_attributes(id: "light-id", last_error: metrics_last_error)
+      end
     end
 
     context "when the light is yellow" do

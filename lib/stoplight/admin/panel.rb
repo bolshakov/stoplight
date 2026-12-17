@@ -82,6 +82,9 @@ module Stoplight
 
       delete "/systems/:system_id/lights/:light_id" do
         config = dependencies.config_registry.find_by_id(T.must(params[:light_id])) || halt(404)
+        detail = dependencies.light_detail_action.detail_for(config)
+        blocker = detail.removal_blocker
+        halt 409, removal_refusal_for(detail, blocker) if blocker
         dependencies.remove_action.call(config)
 
         redirect system_url(current_system_id, "/lights"), 303

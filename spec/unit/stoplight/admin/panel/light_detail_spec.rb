@@ -69,4 +69,87 @@ RSpec.describe Stoplight::Admin::Panel::LightDetail do
       end
     end
   end
+
+  describe "#removal_blocker" do
+    subject(:removal_blocker) do
+      light_detail(color:, lock_state:, recovery_scheduled_after:, last_check_at:).removal_blocker
+    end
+
+    let(:color) { Stoplight::Color::GREEN }
+    let(:lock_state) { Stoplight::State::UNLOCKED }
+    let(:recovery_scheduled_after) { nil }
+
+    around { |example| Timecop.freeze { example.run } }
+
+    context "with a light that ran in the last day" do
+      let(:last_check_at) { Time.now.utc - 86_399 }
+
+      it { is_expected.to eq(:ran_recently) }
+    end
+
+    context "with a light idle for a day" do
+      let(:last_check_at) { Time.now.utc - 86_400 }
+
+      it { is_expected.to be_nil }
+    end
+
+    context "with a light that never ran" do
+      let(:last_check_at) { nil }
+
+      it { is_expected.to be_nil }
+    end
+
+    context "with a locked light" do
+      let(:lock_state) { Stoplight::State::LOCKED_RED }
+      let(:last_check_at) { nil }
+
+      it { is_expected.to eq(:locked) }
+    end
+
+    context "with a locked light that ran in the last day" do
+      let(:lock_state) { Stoplight::State::LOCKED_GREEN }
+      let(:last_check_at) { Time.now.utc - 180 }
+
+      it "puts the lock first" do
+        expect(removal_blocker).to eq(:locked)
+      end
+    end
+
+    context "with a red light whose cool-off has not ended" do
+      let(:color) { Stoplight::Color::RED }
+      let(:recovery_scheduled_after) { Time.now.utc + 86_400 }
+      let(:last_check_at) { Time.now.utc - 2 * 86_400 }
+
+      it { is_expected.to eq(:cooling_off) }
+    end
+
+    context "with a red light whose cool-off has ended" do
+      let(:color) { Stoplight::Color::RED }
+      let(:recovery_scheduled_after) { Time.now.utc - 1 }
+      let(:last_check_at) { Time.now.utc - 2 * 86_400 }
+
+      it { is_expected.to be_nil }
+    end
+
+    context "with a red light cooling off that ran in the last day" do
+      let(:color) { Stoplight::Color::RED }
+      let(:recovery_scheduled_after) { Time.now.utc + 30 }
+      let(:last_check_at) { Time.now.utc - 30 }
+
+      it "puts the cool-off before recent activity" do
+        expect(removal_blocker).to eq(:cooling_off)
+      end
+    end
+
+    context "with a light locked red whose cool-off has not ended" do
+      let(:color) { Stoplight::Color::RED }
+      let(:lock_state) { Stoplight::State::LOCKED_RED }
+      let(:recovery_scheduled_after) { Time.now.utc + 86_400 }
+      let(:last_check_at) { nil }
+
+      it "puts the lock first" do
+        expect(removal_blocker).to eq(:locked)
+      end
+    end
+  end
 end

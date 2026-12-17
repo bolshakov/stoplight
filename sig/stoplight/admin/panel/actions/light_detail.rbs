@@ -12,6 +12,7 @@ module Stoplight
             ) -> void
 
           def call: (String) -> Panel::LightDetail?
+          def detail_for: (Domain::Config) -> Panel::LightDetail
         end
       end
     end

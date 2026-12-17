@@ -64,3 +64,7 @@ end
 Then("I am told to configure a different data store") do
   pending
 end
+
+Then("I am told {string}") do |message|
+  expect(last_response.body).to include(message)
+end
