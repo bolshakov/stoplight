@@ -480,6 +480,56 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
       expect(control_form("Lock Green")["action"]).to eq("/stoplights/systems/#{system_id}/lights/#{light_id}/lock")
     end
 
+    it "disables Remove on a light that ran in the last day and says why" do
+      allow(Stoplight::Infrastructure::Redis::Storage::Scripting)
+        .to receive(:default_scripts_path).and_return(Stoplight::TimeTravel.scripts_path)
+      Stoplight::TimeTravel.freeze(Time.now - 180) { system.register("checkout").run { :ok } }
+
+      get "/systems/#{system_id}/lights/#{light_id}"
+
+      expect(control("Remove").to_h.slice("disabled", "aria-disabled", "title")).to eq(
+        "disabled" => "", "aria-disabled" => "true", "title" => "Ran 3m ago. Remove only lights your code no longer uses."
+      )
+      expect(actions.at_css('[data-role="confirm-removal"]')["disabled"]).not_to be_nil
+    end
+
+    it "disables Remove on a locked light and says why" do
+      system.register("checkout").lock(Stoplight::Color::GREEN)
+
+      get "/systems/#{system_id}/lights/#{light_id}"
+
+      expect(control("Remove").to_h.slice("disabled", "aria-disabled", "title")).to eq(
+        "disabled" => "", "aria-disabled" => "true", "title" => "Locked lights can't be removed. Unlock it first."
+      )
+      expect(actions.at_css('[data-role="confirm-removal"]')["disabled"]).not_to be_nil
+    end
+
+    it "disables Remove on a red light whose cool-off has not ended and says why" do
+      light = system.register("checkout", threshold: 1, cool_off_time: 2 * 86_400 + 3600)
+      begin
+        light.run { raise "boom" }
+      rescue
+        nil
+      end
+
+      get "/systems/#{system_id}/lights/#{light_id}"
+
+      expect(control("Remove").to_h.slice("disabled", "aria-disabled", "title")).to eq(
+        "disabled" => "", "aria-disabled" => "true", "title" => "Red for another 2d. Remove only lights your code no longer uses."
+      )
+      expect(actions.at_css('[data-role="confirm-removal"]')["disabled"]).not_to be_nil
+    end
+
+    it "enables Remove on a light idle for a day" do
+      allow(Stoplight::Infrastructure::Redis::Storage::Scripting)
+        .to receive(:default_scripts_path).and_return(Stoplight::TimeTravel.scripts_path)
+      Stoplight::TimeTravel.freeze(Time.now - 86_400) { system.register("checkout").run { :ok } }
+
+      get "/systems/#{system_id}/lights/#{light_id}"
+
+      expect(control("Remove").to_h.slice("disabled", "aria-disabled", "title")).to be_empty
+    end
+
     it "leaves every control enabled when changes are allowed" do
       system.register("checkout")
 
@@ -541,6 +591,17 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
         other_buttons = removal_dialog.css('[data-role="removal-form"] button:not([data-role="confirm-removal"])')
         expect(other_buttons).not_to be_empty
         expect(other_buttons.map { |button| button["formmethod"] }).to all(eq("dialog"))
+      end
+
+      it "says removal is for lights the code no longer uses, and that they come back if registered again" do
+        system.register("checkout")
+
+        get "/systems/#{system_id}/lights/#{light_id}"
+
+        expect(removal_dialog.at_css("p").text.strip).to eq(
+          "For lights your code no longer uses. Its stored state and metrics are discarded. " \
+          "If your code registers it again, it reappears with a clean history."
+        )
       end
 
       it "names the light it will remove, escaped" do
@@ -878,12 +939,19 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
 
   describe "DELETE /systems/:system_id/lights/:light_id" do
     let!(:light) do
-      system.register("checkout", threshold: 1).tap do |light|
-        light.run { raise "boom" }
-      rescue
-        nil
+      allow(Stoplight::Infrastructure::Redis::Storage::Scripting)
+        .to receive(:default_scripts_path).and_return(Stoplight::TimeTravel.scripts_path)
+
+      Stoplight::TimeTravel.freeze(Time.now - last_ran_ago) do
+        system.register("checkout", threshold: 1, cool_off_time:).tap do |light|
+          light.run { raise "boom" }
+        rescue
+          nil
+        end
       end
     end
+    let(:last_ran_ago) { 86_400 }
+    let(:cool_off_time) { 60 }
     let(:light_id) { Stoplight::Domain::Id.for("checkout") }
 
     it "redirects to the lights page" do
@@ -928,13 +996,15 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
       expect(storage.metrics_snapshot(stored_config)).to have_attributes(consecutive_errors: 0, last_error: nil)
     end
 
-    it "releases the lock of a locked light" do
+    it "refuses a locked light with 409, says why, and keeps the lock" do
       light.lock(Stoplight::Color::RED)
-      stored_config = Stoplight::Admin::ConfigRegistry.new(registry: system.__stoplight__registry, system_config: system.config).find_by_id(light_id)
 
       delete "/systems/#{system_id}/lights/#{light_id}"
 
-      expect(system.__stoplight__storage.state_snapshot(stored_config).locked_state).to eq(Stoplight::State::UNLOCKED)
+      expect(last_response.status).to eq(409)
+      expect(last_response.body).to eq("Locked lights can't be removed. Unlock it first.")
+      expect(system.__stoplight__registry.config_for(light_id)).not_to be_nil
+      expect(light.state).to eq(Stoplight::State::LOCKED_RED)
     end
 
     it "forgets a light that was registered but never run" do
@@ -966,7 +1036,41 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
 
       expect(last_response.status).to eq(404)
       expect(system.__stoplight__registry.config_for(light_id)).not_to be_nil
-      expect(light.color).to eq(Stoplight::Color::RED)
+      expect(light.color).to eq(Stoplight::Color::YELLOW)
+    end
+
+    context "with a red light whose cool-off has not ended" do
+      let(:cool_off_time) { 2 * 86_400 + 3600 }
+
+      it "refuses with 409, says why, and keeps the light" do
+        delete "/systems/#{system_id}/lights/#{light_id}"
+
+        expect(last_response.status).to eq(409)
+        expect(last_response.body).to eq("Red for another 1d. Remove only lights your code no longer uses.")
+        expect(system.__stoplight__registry.config_for(light_id)).not_to be_nil
+        expect(light.color).to eq(Stoplight::Color::RED)
+      end
+    end
+
+    context "with a light that ran in the last day" do
+      let(:last_ran_ago) { 180 }
+
+      it "refuses with 409 and says why" do
+        delete "/systems/#{system_id}/lights/#{light_id}"
+
+        expect(last_response.status).to eq(409)
+        expect(last_response.body).to eq("Ran 3m ago. Remove only lights your code no longer uses.")
+      end
+
+      it "keeps the light's registration and data" do
+        stored_config = Stoplight::Admin::ConfigRegistry.new(registry: system.__stoplight__registry, system_config: system.config).find_by_id(light_id)
+
+        delete "/systems/#{system_id}/lights/#{light_id}"
+
+        expect(system.__stoplight__registry.config_for(light_id)).not_to be_nil
+        expect(light.color).to eq(Stoplight::Color::YELLOW)
+        expect(system.__stoplight__storage.metrics_snapshot(stored_config)).to have_attributes(consecutive_errors: 1)
+      end
     end
   end
 
@@ -983,6 +1087,15 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
 
         expect(last_response.status).to eq(403)
       end
+    end
+
+    it "read-only refuses before any removal blocker" do
+      system.register("checkout").run { :ok }
+
+      delete "/systems/#{system_id}/lights/#{Stoplight::Domain::Id.for("checkout")}"
+
+      expect(last_response.status).to eq(403)
+      expect(last_response.body).to include("running in read-only mode")
     end
 
     it "refuses to lock a light and says the panel is read-only" do

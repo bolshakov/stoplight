@@ -216,6 +216,39 @@ RSpec.describe Stoplight::Admin::Panel::Helpers do
     end
   end
 
+  describe "#removal_refusal_for" do
+    subject(:refusal) { helper.removal_refusal_for(light, blocker) }
+
+    context "with a light that ran in the last day" do
+      let(:light) { light_detail(last_check_at: Time.now.utc - 180) }
+      let(:blocker) { :ran_recently }
+
+      it "says how long ago it ran and what removal is for" do
+        expect(refusal).to eq("Ran 3m ago. Remove only lights your code no longer uses.")
+      end
+    end
+
+    context "with a locked light" do
+      let(:light) { light_detail(lock_state: Stoplight::State::LOCKED_GREEN) }
+      let(:blocker) { :locked }
+
+      it "asks to unlock it first" do
+        expect(refusal).to eq("Locked lights can't be removed. Unlock it first.")
+      end
+    end
+
+    context "with a red light cooling off" do
+      let(:light) do
+        light_detail(color: Stoplight::Color::RED, recovery_scheduled_after: Time.now.utc + 86_400 + 600)
+      end
+      let(:blocker) { :cooling_off }
+
+      it "says how long it stays red and what removal is for" do
+        expect(refusal).to eq("Red for another 1d. Remove only lights your code no longer uses.")
+      end
+    end
+  end
+
   describe "#format_duration" do
     it "formats under a minute as 45s" do
       expect(helper.format_duration(45)).to eq("45s")

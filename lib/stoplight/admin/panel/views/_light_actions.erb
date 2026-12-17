@@ -1,5 +1,7 @@
 <% light_path = "/lights/#{light.id}" %>
 <% read_only_attributes = settings.read_only? ? %(disabled aria-disabled="true" title="Disabled in read-only mode") : "" %>
+<% removal_blocker = light.removal_blocker %>
+<% remove_attributes = (removal_blocker && !settings.read_only?) ? %(disabled aria-disabled="true" title="#{CGI.escapeHTML(removal_refusal_for(light, removal_blocker))}") : read_only_attributes %>
 <div data-role="actions" data-controller="light-actions" class="light-detail-actions">
   <details
     data-light-actions-target="menu"
@@ -37,7 +39,7 @@
           </button>
         </form>
       <% end %>
-      <button type="button" data-control="Remove" data-action="light-actions#confirmRemoval" aria-haspopup="dialog" <%= read_only_attributes %> class="light-actions-item light-actions-item-danger">
+      <button type="button" data-control="Remove" data-action="light-actions#confirmRemoval" aria-haspopup="dialog" <%= remove_attributes %> class="light-actions-item light-actions-item-danger">
         <svg aria-hidden="true" class="light-actions-icon light-actions-icon-red" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg>
         Remove
       </button>
@@ -46,10 +48,10 @@
   <dialog data-light-actions-target="removal" data-action="close->light-actions#focusMenuToggle" aria-labelledby="light-removal-title" class="light-removal-dialog p-6 bg-white rounded-lg shadow">
     <form data-role="removal-form" method="delete" action="<%= CGI.escapeHTML(system_url(current_system_id, light_path)) %>" data-turbo-frame="_top">
       <h3 id="light-removal-title" class="text-lg font-semibold text-gray-900">Remove light “<%= CGI.escapeHTML(light.name) %>”?</h3>
-      <p class="mt-2 text-sm text-gray-500">Its stored state, metrics and lock are discarded.</p>
+      <p class="mt-2 text-sm text-gray-500">For lights your code no longer uses. Its stored state and metrics are discarded. If your code registers it again, it reappears with a clean history.</p>
       <div class="flex justify-end gap-2 mt-6">
         <button type="submit" formmethod="dialog" class="px-3 py-1.5 text-sm font-medium bg-white border border-gray-300 rounded-lg hover:bg-gray-100">Cancel</button>
-        <button type="submit" data-role="confirm-removal" <%= read_only_attributes %> class="px-3 py-1.5 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-800">Remove</button>
+        <button type="submit" data-role="confirm-removal" <%= remove_attributes %> class="px-3 py-1.5 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-800">Remove</button>
       </div>
     </form>
   </dialog>

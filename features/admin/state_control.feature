@@ -87,7 +87,7 @@ Feature: Admin State Control
   Rule: A light can be forgotten
 
     Scenario: Removing a light discards its data and its registration
-      Given light "checkout" enters red state
+      Given light "checkout" entered red state 2d ago
       When I remove light "checkout"
       And I visit the lights page
       Then I do not see light "checkout"
@@ -103,11 +103,71 @@ Feature: Admin State Control
       When I remove light "does-not-exist"
       Then the request fails with status 404
 
+    # The application still calls it, so removing it would only hide a working breaker.
+    Scenario: Remove is disabled on a light that ran in the last day
+      Given light "checkout" has recorded:
+        | Last Success At | 3m ago |
+      When I open the actions for light "checkout"
+      Then the "Remove" control is disabled
+      And it is titled "Ran 3m ago. Remove only lights your code no longer uses."
+
+    Scenario: Removing a light that ran in the last day is refused
+      Given light "checkout" has recorded:
+        | Last Success At | 3m ago |
+      When I remove light "checkout"
+      Then the request fails with status 409
+      And I am told "Ran 3m ago. Remove only lights your code no longer uses."
+      When I visit the lights page
+      Then I see light "checkout"
+
+    # Removing it would silently drop the lock an operator chose, so unlocking comes first.
+    Scenario: Remove is disabled on a locked light
+      Given light "checkout" is locked to red
+      When I open the actions for light "checkout"
+      Then the "Remove" control is disabled
+      And it is titled "Locked lights can't be removed. Unlock it first."
+
+    Scenario: Removing a locked light is refused
+      Given light "checkout" is locked to green
+      When I remove light "checkout"
+      Then the request fails with status 409
+      And I am told "Locked lights can't be removed. Unlock it first."
+      And light "checkout" is in "locked_green" state
+
+    Scenario: A locked light that ran in the last day is refused for its lock
+      Given light "checkout" has recorded:
+        | Last Success At | 3m ago |
+      And light "checkout" is locked to red
+      When I open the actions for light "checkout"
+      Then the "Remove" control is disabled
+      And it is titled "Locked lights can't be removed. Unlock it first."
+      When I remove light "checkout"
+      Then the request fails with status 409
+      And I am told "Locked lights can't be removed. Unlock it first."
+
+    # A long cool-off means no calls reach it for a while, so it can look idle while still in use.
+    Scenario: A red light still cooling off cannot be removed
+      Given a light "batch-export" configured with:
+        | Cool Off Time | 262800 seconds |
+      And light "batch-export" entered red state 2d ago
+      When I remove light "batch-export"
+      Then the request fails with status 409
+      And I am told "Red for another 1d. Remove only lights your code no longer uses."
+      When I visit the lights page
+      Then I see light "batch-export"
+
+    Scenario: A light idle for a day can be removed
+      Given light "checkout" has recorded:
+        | Last Success At | 1d ago |
+      When I remove light "checkout"
+      And I visit the lights page
+      Then I do not see light "checkout"
+
     # It is a display, not a registry - the application owns which lights exist.
-    @wip
-    Scenario: A removed light comes back when the application calls it again
-      Given light "checkout" has been removed
-      When 1 request is made to light "checkout"
+    Scenario: A removed light comes back when the application registers it again
+      Given light "checkout" entered red state 2d ago
+      And light "checkout" has been removed
+      When the application restarts and registers light "checkout" again
       And I visit the lights page
       Then I see light "checkout"
       And its color is green

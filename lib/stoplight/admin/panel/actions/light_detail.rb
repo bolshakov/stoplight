@@ -12,8 +12,10 @@ module Stoplight
 
           def call(id)
             config = @config_registry.find_by_id(id)
-            return nil unless config
+            config && detail_for(config)
+          end
 
+          def detail_for(config)
             state_snapshot = @storage.state_snapshot(config)
             metrics_snapshot = @storage.metrics_snapshot(config)
             recovery_metrics_snapshot = @storage.recovery_metrics_snapshot(config)

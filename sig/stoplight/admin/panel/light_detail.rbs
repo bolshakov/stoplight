@@ -48,10 +48,18 @@ module Stoplight
             last_check_at: Time?,
           ) -> void
 
+        RECENT_RUN_WINDOW_SECONDS: Integer
+
         def locked?: -> bool
+        def removal_blocker: -> (:locked | :cooling_off | :ran_recently)?
         def recovery_in_seconds: -> Integer?
         def error_percentage: -> Float?
         def last_check_in_seconds: -> Integer?
+
+        private
+
+        def cooling_off?: -> bool
+        def ran_recently?: -> bool
       end
     end
   end

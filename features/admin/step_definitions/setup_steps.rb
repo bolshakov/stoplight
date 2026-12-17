@@ -111,6 +111,14 @@ Given("{light} enters {color} state") do |light, color|
   end
 end
 
+Given("{light} entered red state {word} ago") do |light, duration|
+  entity = find_light(light)
+
+  Stoplight::TimeTravel.freeze(time_ago("#{duration} ago")) do
+    fail_request(entity) until entity.color == Stoplight::Color::RED
+  end
+end
+
 Given("{light} is locked to {color}") do |light, color|
   find_light(light).lock(color)
 end
