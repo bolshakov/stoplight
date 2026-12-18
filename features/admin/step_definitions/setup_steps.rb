@@ -188,3 +188,7 @@ Given("{light} has been removed") do |light|
   remove_light(light)
   expect(last_response.status).to eq(303)
 end
+
+Given("I use the panel from a browser") do
+  header "Accept", "text/vnd.turbo-stream.html, text/html, application/xhtml+xml"
+end

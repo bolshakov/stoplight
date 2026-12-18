@@ -204,3 +204,15 @@ Then("the {string} control does not ask for confirmation") do |control|
   expect(action_control(control)["data-action"]).to be_nil
   expect(action_control(control)["type"]).to eq("submit")
 end
+
+Then("I see the toast {string}") do |message|
+  follow_redirect! if last_response.redirect?
+  expect(toast&.text&.strip).to eq(message)
+  expect(toast["data-tone"]).to eq("success")
+end
+
+Then("I see the error toast {string}") do |message|
+  follow_redirect! if last_response.redirect?
+  expect(toast&.text&.strip).to eq(message)
+  expect(toast["data-tone"]).to eq("error")
+end

@@ -38,4 +38,8 @@ RSpec.describe Stoplight::Admin::Panel::Actions::LockAll do
       expect(storage).not_to have_received(:lock).with(configs.fetch(name), anything)
     end
   end
+
+  it "returns how many lights it locked" do
+    expect(action.call).to eq(2)
+  end
 end

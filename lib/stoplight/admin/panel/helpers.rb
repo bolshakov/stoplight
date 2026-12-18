@@ -34,6 +34,22 @@ module Stoplight
           "red" => Stoplight::Color::RED
         }.freeze
 
+        TOAST_PARAMS = %w[done error light].freeze
+
+        READ_ONLY_REFUSAL = "Stoplight Admin is running in read-only mode."
+
+        LIGHT_OUTCOMES = {
+          "locked-green" => Stoplight::State::LOCKED_GREEN,
+          "locked-red" => Stoplight::State::LOCKED_RED,
+          "unlocked" => Stoplight::State::UNLOCKED
+        }.freeze
+
+        LIGHT_OUTCOME_MESSAGES = {
+          Stoplight::State::LOCKED_GREEN => "locked green",
+          Stoplight::State::LOCKED_RED => "locked red",
+          Stoplight::State::UNLOCKED => "unlocked"
+        }.freeze
+
         def dependencies
           @dependencies ||= Dependencies.new(system: current_system)
         end
@@ -108,6 +124,63 @@ module Stoplight
           end
         end
 
+        def light_toast(light)
+          light_outcome_toast(light) || removal_refusal_toast(light) || read_only_toast
+        end
+
+        def light_outcome_toast(light)
+          state = LIGHT_OUTCOMES[params[:done]]
+          Toast.new(message: "#{light.name} #{LIGHT_OUTCOME_MESSAGES.fetch(state)}", tone: :success) if state && light.lock_state == state
+        end
+
+        def removal_refusal_toast(light)
+          return nil unless params[:error] == "removal-refused"
+
+          blocker = light.removal_blocker
+          blocker && Toast.new(message: removal_refusal_for(light, blocker), tone: :error)
+        end
+
+        def lights_toast(lights)
+          lights_outcome_toast(lights) || read_only_toast
+        end
+
+        def lights_outcome_toast(lights)
+          case params[:done]
+          when "removed"
+            removed_id = params[:light]
+            if removed_id.is_a?(String) && !removed_id.empty? && lights.none? { |light| light.id == removed_id }
+              Toast.new(message: "Light removed", tone: :success)
+            end
+          when "locked-all"
+            if lights.none? { |light| unlocked_and_broken?(light) } && lights.any? { |light| light.lock_state == Stoplight::State::LOCKED_GREEN }
+              Toast.new(message: "Broken lights locked green", tone: :success)
+            end
+          when "nothing-to-lock"
+            Toast.new(message: "No lights needed locking", tone: :success) if lights.none? { |light| unlocked_and_broken?(light) }
+          end
+        end
+
+        def unlocked_and_broken?(light)
+          !light.locked? && Actions::LockAll::BROKEN_COLORS.include?(light.color)
+        end
+
+        def read_only_toast
+          Toast.new(message: READ_ONLY_REFUSAL, tone: :error) if params[:error] == "read-only" && settings.read_only?
+        end
+
+        def read_only_return_url
+          referer = URI.parse(request.referer.to_s)
+          return nil unless referer.is_a?(URI::HTTP)
+          return nil unless [referer.scheme, referer.host, referer.port] == [request.scheme, request.host, request.port]
+          path = referer.path.to_s
+          return nil if path.start_with?("//")
+          return nil unless "#{path}/".start_with?("#{request.script_name}/")
+
+          with_query(path, Rack::Utils.parse_query(referer.query).except(*TOAST_PARAMS).merge("error" => "read-only"))
+        rescue URI::InvalidURIError, Rack::Utils::InvalidParameterError, Rack::Utils::ParameterTypeError, Rack::QueryParser::QueryLimitError
+          nil
+        end
+
         def recovery_tile_for(light)
           if (countdown = recovery_countdown_for(light))
             StatTile.new(label: "Recovery in", value: format_countdown(countdown.seconds), note: "then one probe is allowed",
@@ -140,6 +213,12 @@ module Stoplight
           end
         end
 
+        def with_query(url, query)
+          path, existing = url.split("?", 2)
+          merged = Rack::Utils.parse_query(existing).merge(query.transform_keys(&:to_s))
+          "#{path}?#{Rack::Utils.build_query(merged)}"
+        end
+
         def system_url(system_id, path)
           url("/systems/#{system_id}#{path}", false)
         end
@@ -164,6 +243,10 @@ module Stoplight
 
         def turbo_frame_request?
           !!request.env["HTTP_TURBO_FRAME"]
+        end
+
+        def browser_request?
+          request.env["HTTP_ACCEPT"].to_s.include?("text/html")
         end
       end
     end

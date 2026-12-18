@@ -13,13 +13,12 @@ module Stoplight
           end
 
           def call
-            @config_registry.all.each do |config|
+            broken = @config_registry.all.select do |config|
               snapshot = @storage.state_snapshot(config)
-              next unless snapshot.locked_state == Stoplight::State::UNLOCKED
-              next unless BROKEN_COLORS.include?(snapshot.color)
-
-              @storage.lock(config, Stoplight::Color::GREEN)
+              snapshot.locked_state == Stoplight::State::UNLOCKED && BROKEN_COLORS.include?(snapshot.color)
             end
+            broken.each { |config| @storage.lock(config, Stoplight::Color::GREEN) }
+            broken.size
           end
         end
       end
