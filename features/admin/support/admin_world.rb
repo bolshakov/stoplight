@@ -141,6 +141,10 @@ module AdminWorld
     document.at_css(%([data-role="light-detail"][data-light="#{light_reference.name}"]))
   end
 
+  def toast
+    document.at_css('[data-role="toast"]')
+  end
+
   def color_count(color)
     document.at_css(%([data-role="color-count"][data-color="#{color}"]))
   end

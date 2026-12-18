@@ -58,6 +58,12 @@ Feature: Admin Read-Only Mode
       And I am told the panel is running in read-only mode
       And light "checkout" is unchanged
 
+    Scenario: A browser is shown why its change was refused
+      Given I use the panel from a browser
+      When I lock light "checkout" to green
+      Then I see the error toast "Stoplight Admin is running in read-only mode."
+      And light "checkout" is in "unlocked" state
+
     Scenario Outline: Read requests pass through
       When I send a <verb> request to the lights page
       Then the request succeeds

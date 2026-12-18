@@ -41,6 +41,27 @@ Feature: Admin State Control
       When I unlock light "does-not-exist"
       Then the request fails with status 404
 
+  Rule: The panel confirms each change it makes
+
+    Scenario: Locking a light green is confirmed
+      When I lock light "checkout" to green
+      Then I see the toast "checkout locked green"
+
+    Scenario: Locking a light red is confirmed
+      When I lock light "checkout" to red
+      Then I see the toast "checkout locked red"
+
+    Scenario: Unlocking a light is confirmed
+      Given light "checkout" is locked to red
+      When I unlock light "checkout"
+      Then I see the toast "checkout unlocked"
+
+    Scenario: Removing a light is confirmed
+      Given light "checkout" entered red state 2d ago
+      When I remove light "checkout"
+      Then I see the toast "Light removed"
+      And I do not see light "checkout"
+
   Rule: Bulk recovery only ever opens traffic back up
 
     # Deliberately asymmetric: one click can rescue every broken dependency, but no click
@@ -55,10 +76,20 @@ Feature: Admin State Control
       Then light "Payment Gateway" is in "locked_green" state
       And light "Social Media" is in "locked_green" state
 
+    Scenario: Locking all green is confirmed
+      Given the following lights exist:
+        | Name            | Color  |
+        | Payment Gateway | red    |
+        | Social Media    | yellow |
+        | Cache Layer     | green  |
+      When I lock all lights to green
+      Then I see the toast "Broken lights locked green"
+
     Scenario: Lights that are already green are left alone
       Given a green light "Cache Layer" exists
       When I lock all lights to green
       Then light "Cache Layer" is in "unlocked" state
+      And I see the toast "No lights needed locking"
 
     Scenario: Lights an operator locked are left alone
       Given a red light "Payment Gateway" exists
@@ -119,6 +150,14 @@ Feature: Admin State Control
       And I am told "Ran 3m ago. Remove only lights your code no longer uses."
       When I visit the lights page
       Then I see light "checkout"
+
+    Scenario: A browser is shown why a removal was refused
+      Given light "checkout" has recorded:
+        | Last Success At | 3m ago |
+      And I use the panel from a browser
+      When I remove light "checkout"
+      Then I see the error toast "Ran 3m ago. Remove only lights your code no longer uses."
+      And I see light "checkout"
 
     # Removing it would silently drop the lock an operator chose, so unlocking comes first.
     Scenario: Remove is disabled on a locked light

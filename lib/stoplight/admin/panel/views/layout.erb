@@ -37,5 +37,24 @@
     <main class="panel-main">
       <%= yield %>
     </main>
+
+    <% if toast %>
+      <div
+        data-role="toast" data-tone="<%= toast.tone %>"
+        data-controller="toast"
+        data-action="turbo:frame-load@document->toast#dismiss"
+        data-toast-params-value="<%= CGI.escapeHTML(JSON.generate(TOAST_PARAMS)) %>"
+        data-toast-auto-hide-value="<%= !toast.error? %>"
+        role="<%= toast.error? ? "alert" : "status" %>"
+        class="panel-toast<%= " panel-toast-error" if toast.error? %>"
+      >
+        <span><%= CGI.escapeHTML(toast.message) %></span>
+        <% if toast.error? %>
+          <button type="button" data-action="toast#dismiss" aria-label="Dismiss" class="panel-toast-dismiss">
+            <svg aria-hidden="true" class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        <% end %>
+      </div>
+    <% end %>
   </body>
 </html>
