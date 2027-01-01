@@ -10,7 +10,7 @@ module Stoplight
 
           def initialize: (config_registry: ConfigRegistry, storage: Wiring::System::Storage) -> void
 
-          def call: -> void
+          def call: -> Integer
         end
       end
     end

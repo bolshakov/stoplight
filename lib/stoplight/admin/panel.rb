@@ -28,7 +28,9 @@ module Stoplight
 
       before do
         if settings.read_only? && !request.get? && !request.head?
-          halt 403, "Stoplight Admin is running in read-only mode."
+          return_url = browser_request? && read_only_return_url
+          redirect return_url, 303 if return_url
+          halt 403, READ_ONLY_REFUSAL
         end
       end
 
@@ -45,15 +47,15 @@ module Stoplight
         summary = selected_light(listed_lights) || selected_light(lights)
         detail = summary && (dependencies.light_detail_action.call(summary.id) || halt(404))
 
-        erb :lights, layout: !turbo_frame_request?, locals: {lights:, listed_lights:, filter:, selected_light: detail, chosen_light_id: nil}
+        erb :lights, layout: !turbo_frame_request?, locals: {lights:, listed_lights:, filter:, selected_light: detail, chosen_light_id: nil, toast: lights_toast(lights)}
       end
 
       patch "/systems/:system_id/lights/lock-all" do
         lock_all = dependencies.lock_all_action
         halt 400 unless params[:color] == Stoplight::Color::GREEN.to_s
-        lock_all.call
+        locked = lock_all.call
 
-        redirect system_url(current_system_id, "/lights"), 303
+        redirect with_query(system_url(current_system_id, "/lights"), done: locked.zero? ? "nothing-to-lock" : "locked-all"), 303
       end
 
       get "/systems/:system_id/lights/:light_id" do
@@ -63,31 +65,35 @@ module Stoplight
         summary = find_light(lights, params[:light_id])
         detail = dependencies.light_detail_action.call(summary.id) || halt(404)
 
-        erb :lights, layout: !turbo_frame_request?, locals: {lights:, listed_lights:, filter:, selected_light: detail, chosen_light_id: summary.id}
+        erb :lights, layout: !turbo_frame_request?, locals: {lights:, listed_lights:, filter:, selected_light: detail, chosen_light_id: summary.id, toast: light_toast(detail)}
       end
 
       patch "/systems/:system_id/lights/:light_id/lock" do
         config = dependencies.config_registry.find_by_id(T.must(params[:light_id])) || halt(404)
-        dependencies.lock_action.call(config, lock_color)
+        color = lock_color
+        dependencies.lock_action.call(config, color)
 
-        redirect light_url_for(config.id, ColorFilter::NONE), 303
+        redirect with_query(light_url_for(config.id, ColorFilter::NONE), done: "locked-#{color}"), 303
       end
 
       patch "/systems/:system_id/lights/:light_id/unlock" do
         config = dependencies.config_registry.find_by_id(T.must(params[:light_id])) || halt(404)
         dependencies.unlock_action.call(config)
 
-        redirect light_url_for(config.id, ColorFilter::NONE), 303
+        redirect with_query(light_url_for(config.id, ColorFilter::NONE), done: "unlocked"), 303
       end
 
       delete "/systems/:system_id/lights/:light_id" do
         config = dependencies.config_registry.find_by_id(T.must(params[:light_id])) || halt(404)
         detail = dependencies.light_detail_action.detail_for(config)
         blocker = detail.removal_blocker
-        halt 409, removal_refusal_for(detail, blocker) if blocker
+        if blocker
+          redirect with_query(light_url_for(config.id, ColorFilter::NONE), error: "removal-refused"), 303 if browser_request?
+          halt 409, removal_refusal_for(detail, blocker)
+        end
         dependencies.remove_action.call(config)
 
-        redirect system_url(current_system_id, "/lights"), 303
+        redirect with_query(system_url(current_system_id, "/lights"), done: "removed", light: config.id), 303
       end
     end
   end

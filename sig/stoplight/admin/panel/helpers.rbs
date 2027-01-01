@@ -5,6 +5,10 @@ module Stoplight
         STATE_TEMPLATES: Hash[Array[Domain::color | Domain::state], String]
         TRAFFIC_METRICS: Hash[String, ^(LightDetail) -> StatTile]
         LOCK_COLORS: Hash[String, Domain::color]
+        TOAST_PARAMS: Array[String]
+        READ_ONLY_REFUSAL: String
+        LIGHT_OUTCOMES: Hash[String, Domain::state]
+        LIGHT_OUTCOME_MESSAGES: Hash[Domain::state, String]
 
         @dependencies: Dependencies?
 
@@ -21,16 +25,26 @@ module Stoplight
         def traffic_metric_for: (LightDetail) -> StatTile
         def last_check_tile_for: (LightDetail) -> StatTile
         def removal_refusal_for: (LightDetail, :locked | :cooling_off | :ran_recently blocker) -> String
+        def light_toast: (LightDetail) -> Toast?
+        def light_outcome_toast: (LightDetail) -> Toast?
+        def removal_refusal_toast: (LightDetail) -> Toast?
+        def lights_toast: (Array[LightSummary]) -> Toast?
+        def lights_outcome_toast: (Array[LightSummary]) -> Toast?
+        def unlocked_and_broken?: (LightSummary) -> bool
+        def read_only_toast: -> Toast?
+        def read_only_return_url: -> String?
         def recovery_tile_for: (LightDetail) -> StatTile
         def recovery_countdown_for: (LightSummary | LightDetail) -> LiveDuration?
         def format_countdown: (Integer seconds) -> String
         def format_duration: (Integer seconds) -> String
+        def with_query: (String url, Hash[Symbol | String, untyped] query) -> String
         def system_url: (String system_id, String path) -> String
         def asset_path: (String) -> String
         def find_system: (String) -> Wiring::System
         def current_system_id: -> String
         def current_system: -> Wiring::System
         def turbo_frame_request?: -> bool
+        def browser_request?: -> bool
       end
     end
   end
