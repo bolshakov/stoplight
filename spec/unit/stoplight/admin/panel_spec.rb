@@ -668,46 +668,70 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
       public_send(method, form["action"], fields)
     end
 
-    it "offers both locks and removal for an unlocked light" do
+    def availability
+      actions.css("[data-control]").to_h do |control|
+        [control["data-control"], control.to_h.slice("disabled", "aria-disabled", "title")]
+      end
+    end
+
+    it "lists every action in a fixed order, whatever the light's lock" do
+      system.register("checkout")
+      system.register("payments").lock(Stoplight::Color::GREEN)
+      system.register("search").lock(Stoplight::Color::RED)
+
+      orders = %w[checkout payments search].map do |name|
+        get "/systems/#{system_id}/lights/#{Stoplight::Domain::Id.for(name)}"
+        control_labels
+      end
+
+      expect(orders).to all(eq(["Unlock", "Lock Red", "Lock Green", "Remove"]))
+    end
+
+    it "disables Unlock on an unlocked light and says why" do
       system.register("checkout")
 
       get "/systems/#{system_id}/lights/#{light_id}"
 
-      expect(control_labels).to eq(["Lock Green", "Lock Red", "Remove"])
+      expect(availability).to eq(
+        "Unlock" => {"disabled" => "", "aria-disabled" => "true", "title" => "Not locked"},
+        "Lock Red" => {},
+        "Lock Green" => {},
+        "Remove" => {}
+      )
     end
 
-    it "shows a decorative icon in every control" do
-      system.register("checkout").lock(Stoplight::Color::RED)
-
-      get "/systems/#{system_id}/lights/#{light_id}"
-
-      icons = actions.css("[data-control]").map { |control| control.at_css("svg") }
-      expect(icons.size).to eq(3)
-      expect(icons.map { |icon| icon&.[]("aria-hidden") }).to all(eq("true"))
-    end
-
-    it "shows a decorative icon in Lock Red, which a light locked red hides" do
-      system.register("checkout")
-
-      get "/systems/#{system_id}/lights/#{light_id}"
-
-      expect(actions.at_css('[data-control="Lock Red"] svg')&.[]("aria-hidden")).to eq("true")
-    end
-
-    it "offers locking red, unlocking and removal for a light locked green" do
+    it "disables Lock Green on a light locked green and says why" do
       system.register("checkout").lock(Stoplight::Color::GREEN)
 
       get "/systems/#{system_id}/lights/#{light_id}"
 
-      expect(control_labels).to eq(["Lock Red", "Unlock", "Remove"])
+      expect(availability.slice("Unlock", "Lock Red", "Lock Green")).to eq(
+        "Unlock" => {},
+        "Lock Red" => {},
+        "Lock Green" => {"disabled" => "", "aria-disabled" => "true", "title" => "Already locked green"}
+      )
     end
 
-    it "offers locking green, unlocking and removal for a light locked red" do
+    it "disables Lock Red on a light locked red and says why" do
       system.register("checkout").lock(Stoplight::Color::RED)
 
       get "/systems/#{system_id}/lights/#{light_id}"
 
-      expect(control_labels).to eq(["Lock Green", "Unlock", "Remove"])
+      expect(availability.slice("Unlock", "Lock Red", "Lock Green")).to eq(
+        "Unlock" => {},
+        "Lock Red" => {"disabled" => "", "aria-disabled" => "true", "title" => "Already locked red"},
+        "Lock Green" => {}
+      )
+    end
+
+    it "shows a decorative icon in every control" do
+      system.register("checkout")
+
+      get "/systems/#{system_id}/lights/#{light_id}"
+
+      icons = actions.css("[data-control]").map { |control| control.at_css("svg") }
+      expect(icons.size).to eq(4)
+      expect(icons.map { |icon| icon&.[]("aria-hidden") }).to all(eq("true"))
     end
 
     it "locks the light green when Lock Green is clicked" do
@@ -738,23 +762,13 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
       expect(light.state).to eq(Stoplight::State::UNLOCKED)
     end
 
-    it "navigates the whole page from every form of an unlocked light" do
+    it "navigates the whole page from every form" do
       system.register("checkout")
 
       get "/systems/#{system_id}/lights/#{light_id}"
 
       forms = actions.css("form")
-      expect(forms.size).to eq(3)
-      expect(forms.map { |form| form["data-turbo-frame"] }).to all(eq("_top"))
-    end
-
-    it "navigates the whole page from every form of a locked light" do
-      system.register("checkout").lock(Stoplight::Color::RED)
-
-      get "/systems/#{system_id}/lights/#{light_id}"
-
-      forms = actions.css("form")
-      expect(forms.size).to eq(3)
+      expect(forms.size).to eq(4)
       expect(forms.map { |form| form["data-turbo-frame"] }).to all(eq("_top"))
     end
 
@@ -816,12 +830,12 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
       expect(control("Remove").to_h.slice("disabled", "aria-disabled", "title")).to be_empty
     end
 
-    it "leaves every control enabled when changes are allowed" do
+    it "leaves every control but Unlock enabled on an unlocked light when changes are allowed" do
       system.register("checkout")
 
       get "/systems/#{system_id}/lights/#{light_id}"
 
-      controls = actions.css("[data-control]") + actions.css('[data-role="confirm-removal"]')
+      controls = actions.css('[data-control]:not([data-control="Unlock"])') + actions.css('[data-role="confirm-removal"]')
       expect(controls.size).to eq(4)
       expect(controls.map { |control| control.to_h.slice("disabled", "aria-disabled", "title") }).to all(be_empty)
     end
@@ -1607,17 +1621,24 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
       expect(document.at_css('header [data-role="read-only-badge"]')&.text&.strip).to eq("Read-only")
     end
 
-    it "renders the same action controls in place, disabled and explained" do
-      system.register("checkout").lock(Stoplight::Color::RED)
+    {
+      "an unlocked light" => nil,
+      "a light locked green" => Stoplight::Color::GREEN,
+      "a light locked red" => Stoplight::Color::RED
+    }.each do |description, lock_color|
+      it "renders the same action controls in place, disabled and explained, for #{description}" do
+        light = system.register("checkout")
+        light.lock(lock_color) if lock_color
 
-      get "/systems/#{system_id}/lights/#{Stoplight::Domain::Id.for("checkout")}"
+        get "/systems/#{system_id}/lights/#{Stoplight::Domain::Id.for("checkout")}"
 
-      controls = document.css('[data-role="actions"] [data-control]')
-      expect(controls.map { |control| control["data-control"] }).to eq(["Lock Green", "Unlock", "Remove"])
-      controls.each do |control|
-        expect(control["disabled"]).not_to be_nil, "#{control["data-control"]} is not disabled"
-        expect(control["aria-disabled"]).to eq("true")
-        expect(control["title"]).to eq("Disabled in read-only mode")
+        controls = document.css('[data-role="actions"] [data-control]')
+        expect(controls.map { |control| control["data-control"] }).to eq(["Unlock", "Lock Red", "Lock Green", "Remove"])
+        controls.each do |control|
+          expect(control["disabled"]).not_to be_nil, "#{control["data-control"]} is not disabled"
+          expect(control["aria-disabled"]).to eq("true")
+          expect(control["title"]).to eq("Disabled in read-only mode")
+        end
       end
     end
 
