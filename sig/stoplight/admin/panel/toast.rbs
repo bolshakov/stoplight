@@ -1,0 +1,16 @@
+module Stoplight
+  class Admin
+    class Panel
+      class Toast < Data
+        attr_reader message: String
+        attr_reader tone: :success | :error
+
+        def self.new: (message: String, tone: :success | :error) -> instance
+
+        def initialize: (message: String, tone: :success | :error) -> void
+
+        def error?: -> bool
+      end
+    end
+  end
+end

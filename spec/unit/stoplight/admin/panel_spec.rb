@@ -354,6 +354,292 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
     end
   end
 
+  describe "the toast on a light's page" do
+    def toast
+      document.at_css('[data-role="toast"]')
+    end
+
+    def visit_light(name, query)
+      get "/systems/#{system_id}/lights/#{Stoplight::Domain::Id.for(name)}", query
+    end
+
+    {
+      "locked-green" => [Stoplight::Color::GREEN, "checkout locked green"],
+      "locked-red" => [Stoplight::Color::RED, "checkout locked red"],
+      "unlocked" => [nil, "checkout unlocked"]
+    }.each do |code, (lock_color, message)|
+      it "says #{message.inspect} for #{code}" do
+        light = system.register("checkout")
+        light.lock(lock_color) if lock_color
+
+        visit_light("checkout", done: code)
+
+        expect(toast.text.strip).to eq(message)
+        expect(toast["role"]).to eq("status")
+        expect(toast["data-tone"]).to eq("success")
+      end
+    end
+
+    it "lets the page script hide it" do
+      system.register("checkout")
+
+      visit_light("checkout", done: "unlocked")
+
+      expect(toast["data-controller"]).to eq("toast")
+    end
+
+    it "tells the page script which URL params carry it, so it can drop them" do
+      system.register("checkout")
+
+      visit_light("checkout", done: "unlocked")
+
+      expect(JSON.parse(toast["data-toast-params-value"])).to eq(%w[done error light])
+    end
+
+    it "lets a confirmation hide itself, with nothing to dismiss" do
+      system.register("checkout")
+
+      visit_light("checkout", done: "unlocked")
+
+      expect(toast["data-toast-auto-hide-value"]).to eq("true")
+      expect(toast.at_css("button")).to be_nil
+    end
+
+    it "wires the toast to dismiss itself when the light's frame loads another light" do
+      system.register("checkout").lock(Stoplight::Color::GREEN)
+
+      visit_light("checkout", error: "removal-refused")
+
+      expect(toast["data-action"]).to eq("turbo:frame-load@document->toast#dismiss")
+    end
+
+    it "keeps an error up until it is dismissed" do
+      system.register("checkout").lock(Stoplight::Color::GREEN)
+
+      visit_light("checkout", error: "removal-refused")
+
+      expect(toast["data-toast-auto-hide-value"]).to eq("false")
+      dismiss = toast.at_css("button")
+      expect(dismiss["type"]).to eq("button")
+      expect(dismiss["aria-label"]).to eq("Dismiss")
+      expect(dismiss["data-action"]).to eq("toast#dismiss")
+    end
+
+    it "renders nothing without a code" do
+      system.register("checkout")
+
+      visit_light("checkout", {})
+
+      expect(last_response).to be_ok
+      expect(toast).to be_nil
+    end
+
+    ["deleted", "<script>alert(1)</script>", "locked-yellow", ""].each do |code|
+      it "renders nothing for the unknown code #{code.inspect}" do
+        system.register("checkout")
+
+        visit_light("checkout", done: code)
+
+        expect(last_response).to be_ok
+        expect(toast).to be_nil
+      end
+    end
+
+    {
+      "locked-green" => nil,
+      "locked-red" => Stoplight::Color::GREEN,
+      "unlocked" => Stoplight::Color::RED
+    }.each do |code, lock_color|
+      it "renders nothing for #{code} when the light is #{lock_color ? "locked #{lock_color}" : "unlocked"}" do
+        light = system.register("checkout")
+        light.lock(lock_color) if lock_color
+
+        visit_light("checkout", done: code)
+
+        expect(last_response).to be_ok
+        expect(toast).to be_nil
+      end
+    end
+
+    it "renders nothing for a code that is not a string" do
+      system.register("checkout")
+
+      visit_light("checkout", done: ["unlocked"])
+
+      expect(last_response).to be_ok
+      expect(toast).to be_nil
+    end
+
+    it "escapes the light's name" do
+      system.register("<b>checkout</b>")
+
+      visit_light("<b>checkout</b>", done: "unlocked")
+
+      expect(toast.text.strip).to eq("<b>checkout</b> unlocked")
+      expect(toast.at_css("b")).to be_nil
+    end
+
+    it "explains in red why a removal was refused" do
+      system.register("checkout").lock(Stoplight::Color::GREEN)
+
+      visit_light("checkout", error: "removal-refused")
+
+      expect(toast.text.strip).to eq("Locked lights can't be removed. Unlock it first.")
+      expect(toast["role"]).to eq("alert")
+      expect(toast["data-tone"]).to eq("error")
+    end
+
+    it "explains a refusal from the light's current state, not from when it was refused" do
+      allow(Stoplight::Infrastructure::Redis::Storage::Scripting)
+        .to receive(:default_scripts_path).and_return(Stoplight::TimeTravel.scripts_path)
+      Stoplight::TimeTravel.freeze(Time.now - 300) do
+        system.register("checkout").run { :ok }
+      end
+
+      visit_light("checkout", error: "removal-refused")
+
+      expect(toast.text.strip).to eq("Ran 5m ago. Remove only lights your code no longer uses.")
+    end
+
+    it "renders nothing for a refused removal that would no longer be refused" do
+      system.register("checkout")
+
+      visit_light("checkout", error: "removal-refused")
+
+      expect(last_response).to be_ok
+      expect(toast).to be_nil
+    end
+
+    it "renders no read-only explanation on a light's page once the panel accepts changes" do
+      system.register("checkout")
+
+      visit_light("checkout", error: "read-only")
+
+      expect(last_response).to be_ok
+      expect(toast).to be_nil
+    end
+
+    it "is left out of a Turbo-Frame response" do
+      system.register("checkout")
+
+      get "/systems/#{system_id}/lights/#{Stoplight::Domain::Id.for("checkout")}", {done: "unlocked"}, "HTTP_TURBO_FRAME" => "light-detail"
+
+      expect(last_response).to be_ok
+      expect(toast).to be_nil
+    end
+  end
+
+  describe "the toast on the lights page" do
+    def toast
+      document.at_css('[data-role="toast"]')
+    end
+
+    it "says a light was removed once it is gone" do
+      system.register("payments")
+
+      get "/systems/#{system_id}/lights", done: "removed", light: Stoplight::Domain::Id.for("checkout")
+
+      expect(toast.text.strip).to eq("Light removed")
+      expect(toast["data-tone"]).to eq("success")
+    end
+
+    it "says a light was removed even when no lights are left" do
+      get "/systems/#{system_id}/lights", done: "removed", light: Stoplight::Domain::Id.for("checkout")
+
+      expect(document.at_css('[data-role="empty-state"]')).not_to be_nil
+      expect(toast.text.strip).to eq("Light removed")
+    end
+
+    it "renders nothing for a removal of a light that is still registered" do
+      system.register("payments")
+
+      get "/systems/#{system_id}/lights", done: "removed", light: Stoplight::Domain::Id.for("payments")
+
+      expect(last_response).to be_ok
+      expect(toast).to be_nil
+    end
+
+    [nil, "", ["abc"]].each do |light|
+      it "renders nothing for a removal with the light #{light.inspect}" do
+        get "/systems/#{system_id}/lights", {done: "removed", light:}.compact
+
+        expect(last_response).to be_ok
+        expect(toast).to be_nil
+      end
+    end
+
+    def register_red(name)
+      system.register(name, threshold: 1).tap do |light|
+        light.run { raise "boom" }
+      rescue
+        nil
+      end
+    end
+
+    it "says broken lights were locked green once none is left" do
+      register_red("payments").lock(Stoplight::Color::GREEN)
+      register_red("billing").lock(Stoplight::Color::RED)
+
+      get "/systems/#{system_id}/lights", done: "locked-all"
+
+      expect(toast.text.strip).to eq("Broken lights locked green")
+      expect(toast["data-tone"]).to eq("success")
+    end
+
+    it "renders nothing for locked-all when no light is locked green" do
+      system.register("payments")
+
+      get "/systems/#{system_id}/lights", done: "locked-all"
+
+      expect(last_response).to be_ok
+      expect(toast).to be_nil
+    end
+
+    it "says when no light needed locking" do
+      system.register("payments")
+
+      get "/systems/#{system_id}/lights", done: "nothing-to-lock"
+
+      expect(toast.text.strip).to eq("No lights needed locking")
+    end
+
+    %w[locked-all nothing-to-lock].each do |code|
+      it "renders nothing for #{code} while a broken light is still unlocked" do
+        register_red("payments")
+
+        get "/systems/#{system_id}/lights", done: code
+
+        expect(last_response).to be_ok
+        expect(toast).to be_nil
+      end
+    end
+
+    it "renders no read-only explanation once the panel accepts changes" do
+      get "/systems/#{system_id}/lights", error: "read-only"
+
+      expect(last_response).to be_ok
+      expect(toast).to be_nil
+    end
+
+    it "renders nothing for a code that belongs to a light's page" do
+      system.register("checkout")
+
+      get "/systems/#{system_id}/lights", done: "unlocked"
+
+      expect(last_response).to be_ok
+      expect(toast).to be_nil
+    end
+
+    it "renders nothing for a removal shown on a light's page" do
+      system.register("payments")
+
+      get "/systems/#{system_id}/lights/#{Stoplight::Domain::Id.for("payments")}", done: "removed", light: Stoplight::Domain::Id.for("checkout")
+
+      expect(last_response).to be_ok
+      expect(toast).to be_nil
+    end
+  end
+
   describe "the actions menu" do
     let(:light_id) { Stoplight::Domain::Id.for("checkout") }
 
@@ -696,18 +982,24 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
       expect(URI(last_response.location).path).to eq("/systems/#{system_id}/lights/#{light_id}")
     end
 
-    it "keeps the mount prefix and carries no query when redirecting back to the light" do
+    it "keeps the mount prefix and carries only what was done, no color filter, when redirecting back to the light" do
       patch "/systems/#{system_id}/lights/#{light_id}/lock", {color: "green"}, "SCRIPT_NAME" => "/stoplights"
 
       location = URI(last_response.location)
       expect(location.path).to eq("/stoplights/systems/#{system_id}/lights/#{light_id}")
-      expect(location.query).to be_nil
+      expect(location.query).to eq("done=locked-green")
     end
 
     it "locks the light red" do
       patch "/systems/#{system_id}/lights/#{light_id}/lock", color: "red"
 
       expect(light.state).to eq(Stoplight::State::LOCKED_RED)
+    end
+
+    it "says the light was locked red when redirecting back to it" do
+      patch "/systems/#{system_id}/lights/#{light_id}/lock", color: "red"
+
+      expect(URI(last_response.location).query).to eq("done=locked-red")
     end
 
     it "refuses yellow with 400 and leaves the light unlocked" do
@@ -780,14 +1072,14 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
       expect(URI(last_response.location).path).to eq("/systems/#{system_id}/lights/#{light_id}")
     end
 
-    it "keeps the mount prefix and carries no query when redirecting back to the light" do
+    it "keeps the mount prefix and carries only what was done, no color filter, when redirecting back to the light" do
       light.lock(Stoplight::Color::RED)
 
       patch "/systems/#{system_id}/lights/#{light_id}/unlock", {}, "SCRIPT_NAME" => "/stoplights"
 
       location = URI(last_response.location)
       expect(location.path).to eq("/stoplights/systems/#{system_id}/lights/#{light_id}")
-      expect(location.query).to be_nil
+      expect(location.query).to eq("done=unlocked")
     end
 
     it "responds with 404 for a light that does not exist" do
@@ -836,6 +1128,20 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
       expect(red_light.state).to eq(Stoplight::State::LOCKED_GREEN)
       expect(last_response.status).to eq(303)
       expect(URI(last_response.location).path).to eq("/systems/#{system_id}/lights")
+    end
+
+    it "says it locked broken lights when redirecting" do
+      patch "/systems/#{system_id}/lights/lock-all", color: "green"
+
+      expect(URI(last_response.location).query).to eq("done=locked-all")
+    end
+
+    it "says it locked none when no light is red or yellow" do
+      red_light.lock(Stoplight::Color::GREEN)
+
+      patch "/systems/#{system_id}/lights/lock-all", color: "green"
+
+      expect(URI(last_response.location).query).to eq("done=nothing-to-lock")
     end
 
     it "locks a yellow light green" do
@@ -961,6 +1267,12 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
       expect(URI(last_response.location).path).to eq("/systems/#{system_id}/lights")
     end
 
+    it "says a light was removed in the redirect" do
+      delete "/systems/#{system_id}/lights/#{light_id}"
+
+      expect(URI(last_response.location).query).to eq("done=removed&light=#{light_id}")
+    end
+
     it "leaves other lights alone" do
       other_light = system.register("payments", threshold: 1)
       begin
@@ -1037,6 +1349,28 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
       expect(last_response.status).to eq(404)
       expect(system.__stoplight__registry.config_for(light_id)).not_to be_nil
       expect(light.color).to eq(Stoplight::Color::YELLOW)
+    end
+
+    context "with a locked light, from a browser" do
+      before { light.lock(Stoplight::Color::RED) }
+
+      it "sends the browser back to the light to say why, and keeps the light" do
+        delete "/systems/#{system_id}/lights/#{light_id}", {}, "HTTP_ACCEPT" => "text/vnd.turbo-stream.html, text/html, application/xhtml+xml"
+
+        expect(last_response.status).to eq(303)
+        location = URI(last_response.location)
+        expect(location.path).to eq("/systems/#{system_id}/lights/#{light_id}")
+        expect(location.query).to eq("error=removal-refused")
+        expect(system.__stoplight__registry.config_for(light_id)).not_to be_nil
+        expect(light.state).to eq(Stoplight::State::LOCKED_RED)
+      end
+
+      it "answers a client that accepts anything with the plain 409" do
+        delete "/systems/#{system_id}/lights/#{light_id}", {}, "HTTP_ACCEPT" => "*/*"
+
+        expect(last_response.status).to eq(409)
+        expect(last_response.body).to eq("Locked lights can't be removed. Unlock it first.")
+      end
     end
 
     context "with a red light whose cool-off has not ended" do
@@ -1145,6 +1479,120 @@ RSpec.describe Stoplight::Admin::Panel, :redis, type: %i[request] do
       expect(last_response.status).to eq(403)
       expect(system.__stoplight__registry.config_for(Stoplight::Domain::Id.for("checkout"))).not_to be_nil
       expect(light.color).to eq(Stoplight::Color::RED)
+    end
+
+    context "from a browser" do
+      let(:browser) { {"HTTP_ACCEPT" => "text/vnd.turbo-stream.html, text/html, application/xhtml+xml"} }
+      let(:light_id) { Stoplight::Domain::Id.for("checkout") }
+      let(:light_page) { "http://localhost/systems/#{system_id}/lights/#{light_id}" }
+
+      def toast
+        document.at_css('[data-role="toast"]')
+      end
+
+      def lock_from(referer, env = {})
+        patch "/systems/#{system_id}/lights/#{light_id}/lock", {color: "green"}, browser.merge("HTTP_REFERER" => referer).merge(env)
+      end
+
+      it "sends a write back to the page it came from to say why" do
+        light = system.register("checkout")
+
+        lock_from("#{light_page}?color=red")
+
+        expect(last_response.status).to eq(303)
+        expect(last_response.location).to eq("#{light_page}?color=red&error=read-only")
+        expect(light.state).to eq(Stoplight::State::UNLOCKED)
+      end
+
+      it "drops a toast the page was already showing" do
+        lock_from("#{light_page}?done=unlocked&light=abc&error=removal-refused")
+
+        expect(last_response.location).to eq("#{light_page}?error=read-only")
+      end
+
+      it "sends a write back to a page under the mount path" do
+        lock_from("http://localhost/stoplights/systems/#{system_id}/lights", "SCRIPT_NAME" => "/stoplights")
+
+        expect(last_response.status).to eq(303)
+        expect(last_response.location).to eq("http://localhost/stoplights/systems/#{system_id}/lights?error=read-only")
+      end
+
+      it "sends a write to a light that does not exist back to the page it came from" do
+        patch "/systems/#{system_id}/lights/does-not-exist/lock", {color: "green"}, browser.merge("HTTP_REFERER" => light_page)
+
+        expect(last_response.status).to eq(303)
+        expect(last_response.location).to eq("#{light_page}?error=read-only")
+      end
+
+      {
+        "another host" => "http://elsewhere.example/stoplights/systems/x/lights",
+        "another port" => "http://localhost:8080/stoplights/systems/x/lights",
+        "another scheme" => "https://localhost/stoplights/systems/x/lights",
+        "a page outside the mount path" => "http://localhost/admin/systems/x/lights",
+        "a page whose path only starts like the mount path" => "http://localhost/stoplightsx/systems/x/lights",
+        "something that is not a URL" => "http://exa mple.org/%%",
+        "a URL with a raw backslash in its path" => "http://localhost/\\elsewhere.example/lights",
+        "a URL whose query cannot be parsed" => "http://localhost/stoplights/systems/x/lights?a=%",
+        "a relative URL" => "/stoplights/systems/x/lights"
+      }.each do |description, referer|
+        it "refuses a write from #{description} with a plain 403" do
+          lock_from(referer, "SCRIPT_NAME" => "/stoplights")
+
+          expect(last_response.status).to eq(403)
+          expect(last_response.body).to eq("Stoplight Admin is running in read-only mode.")
+        end
+      end
+
+      it "refuses a write from a page whose path could be read as another host with a plain 403" do
+        lock_from("http://localhost//elsewhere.example/lights")
+
+        expect(last_response.status).to eq(403)
+      end
+
+      it "refuses a write with no page to go back to with a plain 403" do
+        patch "/systems/#{system_id}/lights/#{light_id}/lock", {color: "green"}, browser
+
+        expect(last_response.status).to eq(403)
+        expect(last_response.body).to eq("Stoplight Admin is running in read-only mode.")
+      end
+
+      it "refuses a client that is not a browser with a plain 403, even from a panel page" do
+        patch "/systems/#{system_id}/lights/#{light_id}/lock", {color: "green"}, "HTTP_ACCEPT" => "*/*", "HTTP_REFERER" => light_page
+
+        expect(last_response.status).to eq(403)
+      end
+
+      it "explains in red on the light's page that the panel is read-only" do
+        system.register("checkout")
+
+        get "/systems/#{system_id}/lights/#{light_id}", error: "read-only"
+
+        expect(toast.text.strip).to eq("Stoplight Admin is running in read-only mode.")
+        expect(toast["role"]).to eq("alert")
+        expect(toast["data-tone"]).to eq("error")
+      end
+
+      it "explains in red on the lights page that the panel is read-only" do
+        get "/systems/#{system_id}/lights", error: "read-only"
+
+        expect(toast.text.strip).to eq("Stoplight Admin is running in read-only mode.")
+        expect(toast["data-tone"]).to eq("error")
+      end
+    end
+
+    it "refuses a write to a light that does not exist with a plain 403" do
+      patch "/systems/#{system_id}/lights/does-not-exist/lock", color: "green"
+
+      expect(last_response.status).to eq(403)
+    end
+
+    it "answers a client that accepts anything with the plain 403" do
+      system.register("checkout")
+
+      patch "/systems/#{system_id}/lights/#{Stoplight::Domain::Id.for("checkout")}/lock", {color: "green"}, "HTTP_ACCEPT" => "*/*"
+
+      expect(last_response.status).to eq(403)
+      expect(last_response.body).to eq("Stoplight Admin is running in read-only mode.")
     end
 
     it "still serves reads" do

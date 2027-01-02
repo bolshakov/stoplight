@@ -38,7 +38,7 @@ When("I open the actions for {light}") do |light|
 end
 
 When("I lock {light} to {color}") do |light, color|
-  patch light_path(light, "/lock"), color: color.to_s
+  patch light_path(light, "/lock"), {color: color.to_s}, "HTTP_REFERER" => "http://#{default_host}#{light_path(light)}"
 end
 
 When("I unlock {light}") do |light|

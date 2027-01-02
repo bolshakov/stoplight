@@ -290,4 +290,18 @@ RSpec.describe Stoplight::Admin::Panel::Helpers do
       expect(helper.format_duration(172800)).to eq("2d")
     end
   end
+
+  describe "#with_query" do
+    it "adds the params as a query" do
+      expect(helper.with_query("/systems/a/lights", done: "unlocked")).to eq("/systems/a/lights?done=unlocked")
+    end
+
+    it "merges the params into a query the URL already has" do
+      expect(helper.with_query("/systems/a/lights?color=red", done: "unlocked")).to eq("/systems/a/lights?color=red&done=unlocked")
+    end
+
+    it "escapes the params" do
+      expect(helper.with_query("/systems/a/lights", done: "a&b=c")).to eq("/systems/a/lights?done=a%26b%3Dc")
+    end
+  end
 end
