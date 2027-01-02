@@ -41,6 +41,26 @@ Feature: Admin State Control
       When I unlock light "does-not-exist"
       Then the request fails with status 404
 
+  Rule: The actions menu keeps every action in place
+
+    Scenario: Unlock is disabled on an unlocked light
+      When I open the actions for light "checkout"
+      Then the "Unlock" control is disabled
+      And it is marked as disabled to assistive technology
+      And it is titled "Not locked"
+
+    Scenario Outline: The lock a light already has is disabled
+      Given light "checkout" is locked to <color>
+      When I open the actions for light "checkout"
+      Then the "<control>" control is disabled
+      And it is marked as disabled to assistive technology
+      And it is titled "<reason>"
+
+      Examples:
+        | color | control    | reason               |
+        | green | Lock Green | Already locked green |
+        | red   | Lock Red   | Already locked red   |
+
   Rule: The panel confirms each change it makes
 
     Scenario: Locking a light green is confirmed
