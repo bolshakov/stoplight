@@ -16,8 +16,8 @@ module Stoplight
           ) -> void
 
           private def build_metrics_snapshot: (
-            consecutive_errors: String,
-            consecutive_successes: String,
+            consecutive_errors: String?,
+            consecutive_successes: String?,
             last_error_json: String?,
             last_success_at: String?
           ) -> Domain::MetricsSnapshot
